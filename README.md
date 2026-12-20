@@ -2,6 +2,8 @@
 
 **Interactive RF Smith Chart, Touchstone Analyzer & Circuit Synthesizer.**
 
+**[Launch SmithLab Live →](https://ottonilsson.github.io/SmithLab/)**
+
 SmithLab is a lightweight, zero-dependency web application for RF and microwave engineering. Analyze `.s1p`/`.s2p` measurements, synthesize matching networks and filters, and design or tune cascaded 2-port RF circuits directly in the browser—on desktop or mobile, online or offline.
 
 ---
