@@ -281,7 +281,6 @@ export const INFO_DOCS = {
     html: `<div class="about-card">
         <div class="about-title">SmithLab <span class="badge badge-kuro mono">v0.1</span></div>
         <div class="about-meta">© 2026 Otto Nilsson</div>
-        <div class="about-meta"><a href="mailto:otto.nilsson@gmail.com" style="color:inherit;text-decoration:none;">otto.nilsson@gmail.com</a></div>
         <p>Interactive RF Smith Chart, multi-plot S-parameter viewer, analytical circuit generator, circuit designer, and Touchstone (SnP) analyzer.</p>
       </div>
       <div class="ref-section">

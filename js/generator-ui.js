@@ -102,7 +102,7 @@ function uiAttachGenLoadTS(cfg, rawParsed, fileName, portIdx = 1, autoSyncFreq =
 }
 
 const uiNormalizedGenCfgs = new WeakSet();
-function uiGetGenCfg() {
+export function uiGetGenCfg() {
   if (!state.genConfig || typeof state.genConfig !== 'object') {
     state.genConfig = normalizeGenConfig(null);
     uiNormalizedGenCfgs.add(state.genConfig);
@@ -497,7 +497,7 @@ function uiRenderGenSolutionsList() {
   });
 }
 
-function uiRunGeneratorSynthesis(applyToPreview = true) {
+export function uiRunGeneratorSynthesis(applyToPreview = true) {
   uiClampGenCfgForUiMode();
   const cfg = uiGetGenCfg();
   let res;
@@ -1258,7 +1258,7 @@ function uiRenderGenSpecForm() {
   });
 }
 
-function uiHandleGenCopyAction(act = 'open') {
+export function uiHandleGenCopyAction(act = 'open') {
   if (!uiGenSelectedSol) {
     showToast('Select a synthesized circuit first');
     return;

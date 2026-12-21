@@ -130,7 +130,8 @@ export function getSourceZ(state, fHz = null, interpTSFn = null) {
   if (state && state.sourceMode === 's1p' && state.sourceS1P && state.sourceS1P.tsData && interpTSFn) {
     const ts = state.sourceS1P.tsData;
     const f = Number.isFinite(fHz) ? fHz : Math.max(1e-3, (state.f0Val || 1) * (state.f0Unit || 1e9));
-    const p = evalTouchstonePt(state.sourceS1P, f, interpTSFn);
+    const f0 = Math.max(1e-3, (state.f0Val || 1) * (state.f0Unit || 1e9));
+    const p = evalTouchstonePt(state.sourceS1P, f, interpTSFn, f0);
     if (p && p.s11) {
       const z = gToZ(p.s11, ts.rRef || state.Z0 || 50);
       return { re: Math.max(0, z.re), im: z.im };
@@ -425,7 +426,90 @@ function rotPhaseRad(z, rad) {
   return { re: z.re * cs - z.im * sn, im: z.re * sn + z.im * cs };
 }
 
-export function evalTouchstonePt(c, fHz, interpTSFn) {
+const C0_MM_PER_PS = 0.299792458; // speed of light in vacuum (mm/ps)
+
+export function portExtPsToDisplay(ps, mode = 'ps', er = 1, f0Hz = 1e9) {
+  const t = Number(ps) || 0;
+  if (mode === 'mm') {
+    const sqEr = Math.sqrt(Math.max(1, Number(er) || 1));
+    return (t * C0_MM_PER_PS) / sqEr;
+  }
+  if (mode === 'deg') {
+    const f = Math.max(1, Number(f0Hz) || 1e9);
+    return t * 1e-12 * f * 360;
+  }
+  return t;
+}
+
+export function portExtDisplayToPs(val, mode = 'ps', er = 1, f0Hz = 1e9) {
+  const v = Number(val) || 0;
+  if (mode === 'mm') {
+    const sqEr = Math.sqrt(Math.max(1, Number(er) || 1));
+    return (v * sqEr) / C0_MM_PER_PS;
+  }
+  if (mode === 'deg') {
+    const f = Math.max(1, Number(f0Hz) || 1e9);
+    return (v / (360 * f)) * 1e12;
+  }
+  return v;
+}
+
+export function evalPortExtLossLin(lossDbAtF0, fHz, f0Hz = 1e9) {
+  const l0 = Number(lossDbAtF0) || 0;
+  if (l0 === 0) return 1;
+  const fRef = Math.max(1, Number(f0Hz) || 1e9);
+  const f = Math.max(0, Number(fHz) || 0);
+  const alphaDb = Math.max(-40, Math.min(40, l0 * Math.sqrt(f / fRef)));
+  return Math.pow(10, alphaDb / 20);
+}
+
+export function estimateAutoPortExtPs(tsData, portIdx = 1) {
+  if (!tsData || !Array.isArray(tsData.data) || tsData.data.length < 2) return null;
+  const useS22 = portIdx === 2 && tsData.ports === 2;
+  const pts = [];
+  for (const row of tsData.data) {
+    if (!row || !Number.isFinite(row.f)) continue;
+    const z = useS22 ? row.s22 : row.s11;
+    if (!z || !Number.isFinite(z.re) || !Number.isFinite(z.im)) continue;
+    if (Math.hypot(z.re, z.im) < 1e-3) continue;
+    pts.push({ f: row.f, ph: Math.atan2(z.im, z.re) });
+  }
+  if (pts.length < 2) return null;
+  pts.sort((a, b) => a.f - b.f);
+  // Unwrap phase across frequency
+  const uPh = [pts[0].ph];
+  for (let i = 1; i < pts.length; i++) {
+    let d = pts[i].ph - pts[i - 1].ph;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    uPh.push(uPh[i - 1] + d);
+  }
+  let sumF = 0, sumP = 0;
+  for (let i = 0; i < pts.length; i++) {
+    sumF += pts[i].f;
+    sumP += uPh[i];
+  }
+  const meanF = sumF / pts.length;
+  const meanP = sumP / pts.length;
+  let num = 0, den = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const df = pts[i].f - meanF;
+    num += df * (uPh[i] - meanP);
+    den += df * df;
+  }
+  if (den <= 0) return null;
+  const slope = num / den; // rad / Hz
+  const tauPs = -(slope / (4 * Math.PI)) * 1e12;
+  if (!Number.isFinite(tauPs)) return null;
+  return Math.max(-50000, Math.min(50000, Math.round(tauPs * 100) / 100));
+}
+
+function scaleComplex(z, k) {
+  if (!z || Math.abs(k - 1) < 1e-12) return z;
+  return { re: z.re * k, im: z.im * k };
+}
+
+export function evalTouchstonePt(c, fHz, interpTSFn, f0Hz = 1e9) {
   if (!c || !c.tsData || !interpTSFn) return null;
   const raw = interpTSFn(c.tsData, fHz);
   if (!raw) return null;
@@ -433,21 +517,27 @@ export function evalTouchstonePt(c, fHz, interpTSFn) {
     ? { s11: raw.s22, s22: raw.s11, s21: raw.s12, s12: raw.s21 }
     : raw;
   // Port extension / de-embedding: +ps moves reference plane inward toward DUT (removes fixture delay)
+  // Optional loss compensation: +dB @ f0 removes skin-effect fixture loss α(f) = L0·√(f/f0)
   const ext1Ps = Number(c.portExt1Ps) || 0;
   const ext2Ps = Number(c.portExt2Ps) || 0;
-  if (ext1Ps !== 0 || (c.tsData.ports === 2 && ext2Ps !== 0)) {
+  const loss1Db = Number(c.portExtLoss1) || 0;
+  const loss2Db = Number(c.portExtLoss2) || 0;
+  const hasAny = ext1Ps !== 0 || loss1Db !== 0 || (c.tsData.ports === 2 && (ext2Ps !== 0 || loss2Db !== 0));
+  if (hasAny) {
     const t1 = ext1Ps * 1e-12;
     const t2 = ext2Ps * 1e-12;
     const w = 2 * Math.PI * fHz;
+    const k1 = evalPortExtLossLin(loss1Db, fHz, f0Hz);
+    const k2 = evalPortExtLossLin(loss2Db, fHz, f0Hz);
     if (c.tsData.ports === 1) {
-      pt = { f: fHz, s11: rotPhaseRad(pt.s11, w * 2 * t1) };
+      pt = { f: fHz, s11: scaleComplex(rotPhaseRad(pt.s11, w * 2 * t1), k1 * k1) };
     } else {
       pt = {
         f: fHz,
-        s11: rotPhaseRad(pt.s11, w * 2 * t1),
-        s22: rotPhaseRad(pt.s22, w * 2 * t2),
-        s21: rotPhaseRad(pt.s21, w * (t1 + t2)),
-        s12: rotPhaseRad(pt.s12, w * (t1 + t2))
+        s11: scaleComplex(rotPhaseRad(pt.s11, w * 2 * t1), k1 * k1),
+        s22: scaleComplex(rotPhaseRad(pt.s22, w * 2 * t2), k2 * k2),
+        s21: scaleComplex(rotPhaseRad(pt.s21, w * (t1 + t2)), k1 * k2),
+        s12: scaleComplex(rotPhaseRad(pt.s12, w * (t1 + t2)), k1 * k2)
       };
     }
   }
@@ -609,7 +699,7 @@ export function compABCD(c, fHz, f0Hz, interpTSFn, Z0 = 50) {
     return s2pToABCD(evalRfBlockS2P(c, fHz, f0Hz, Z0), Z0);
   }
   if (c.type === 'touchstone' && c.tsData && interpTSFn) {
-    const pt = evalTouchstonePt(c, fHz, interpTSFn);
+    const pt = evalTouchstonePt(c, fHz, interpTSFn, f0Hz);
     if (!pt) return M.eye();
     if (c.tsData.ports === 1) {
       const Z1 = gToZ(pt.s11, c.tsData.rRef || Z0);
@@ -623,7 +713,8 @@ export function compABCD(c, fHz, f0Hz, interpTSFn, Z0 = 50) {
 export function getLoadZ(state, fHz, interpTSFn = null) {
   if (state.loadMode === 's1p' && state.loadS1P && state.loadS1P.tsData && interpTSFn) {
     const ts = state.loadS1P.tsData;
-    const p = evalTouchstonePt(state.loadS1P, fHz, interpTSFn);
+    const f0 = Math.max(1e-3, (state.f0Val || 1) * (state.f0Unit || 1e9));
+    const p = evalTouchstonePt(state.loadS1P, fHz, interpTSFn, f0);
     if (p && p.s11) return gToZ(p.s11, ts.rRef || state.Z0 || 50);
   }
   return state.ZL;
@@ -657,7 +748,8 @@ function resolveEffectiveCascade(comps, state, fHz, interpTSFn = null) {
   const loadComp = enabled[lastLoadIdx];
   let effZL = getLoadZ(state, fHz, interpTSFn);
   if (interpTSFn && loadComp.tsData) {
-    const pt = evalTouchstonePt(loadComp, fHz, interpTSFn);
+    const f0 = Math.max(1e-3, (state.f0Val || 1) * (state.f0Unit || 1e9));
+    const pt = evalTouchstonePt(loadComp, fHz, interpTSFn, f0);
     if (pt && pt.s11) effZL = gToZ(pt.s11, loadComp.tsData.rRef || state.Z0 || 50);
   }
   return { activeStages: enabled.slice(lastLoadIdx + 1), effZL, hasInlineLoad: true };
@@ -673,14 +765,14 @@ export function evalStep(c, g0, fHz, f0Hz, Z0, steps = 72, interpTSFn = null) {
   const isTsLoad = c.type === 'touchstone' && c.tsData && c.tsData.ports === 1 && c.s1pMode === 'load';
   let gLoadEnd = g0;
   if (isTsLoad && interpTSFn) {
-    const pt = evalTouchstonePt(c, fHz, interpTSFn);
+    const pt = evalTouchstonePt(c, fHz, interpTSFn, f0Hz);
     if (pt && pt.s11) gLoadEnd = zToG(gToZ(pt.s11, c.tsData.rRef || Z0), Z0);
   }
   const isTs2P = c.type === 'touchstone' && c.tsData && c.tsData.ports === 2 && interpTSFn;
   const isAmp2P = isRfBlock2P(c.type);
   let gTs2PEnd = g0;
   if (isTs2P || isAmp2P) {
-    const pt = isAmp2P ? evalRfBlockS2P(c, fHz, f0Hz, Z0) : evalTouchstonePt(c, fHz, interpTSFn);
+    const pt = isAmp2P ? evalRfBlockS2P(c, fHz, f0Hz, Z0) : evalTouchstonePt(c, fHz, interpTSFn, f0Hz);
     if (pt) {
       // Exact Pozar Eq. (4.41a) 2-port S-parameter input reflection (works even when unilateral S12=0 or isolated S21=0!)
       const rRef = isAmp2P ? Z0 : (c.tsData.rRef || Z0);
@@ -855,7 +947,7 @@ export function compS2P(c, fHz, f0Hz, interpTSFn, Z0 = 50) {
     return { s11: pt.s11, s21: pt.s21, s12: pt.s12, s22: pt.s22 };
   }
   if (c.type === 'touchstone' && c.tsData && c.tsData.ports === 2 && interpTSFn) {
-    const pt = evalTouchstonePt(c, fHz, interpTSFn);
+    const pt = evalTouchstonePt(c, fHz, interpTSFn, f0Hz);
     if (!pt) return { s11: C.c(0), s21: C.c(1), s12: C.c(1), s22: C.c(0) };
     const rRef = c.tsData.rRef || Z0;
     if (Math.abs(rRef - Z0) < 1e-9) return pt;
@@ -1400,7 +1492,7 @@ function tolStateSig(comps, st) {
     if (c.type === 'subgroup') {
       return `G:${c.mount}:${c.groupType}:${(c.elements || []).map(e => e.enabled === false ? '0' : `${e.kind}:${e.val}:${e.unit}:${e.tolVal || 0}:${e.tolMode || 'pct'}:${e.q || 0}:${e.esr || 0}:${e.srf || 0}:${e.esl || 0}:${e.lp || 0}:${e.cp || 0}`).join(',')}`;
     }
-    if (c.type === 'touchstone') return `TS:${c.fileName || ''}:${c.flipped ? 1 : 0}:${c.s1pMode || ''}:${c.portExt1Ps || 0}:${c.portExt2Ps || 0}`;
+    if (c.type === 'touchstone') return `TS:${c.fileName || ''}:${c.flipped ? 1 : 0}:${c.s1pMode || ''}:${c.portExt1Ps || 0}:${c.portExt2Ps || 0}:${c.portExtLoss1 || 0}:${c.portExtLoss2 || 0}`;
     return `${c.type}:${c.val}:${c.unit || 1}:${c.physLen || 0}:${c.physUnit || ''}:${c.ztl || 50}:${c.lenMode || ''}:${c.lenUnit || ''}:${c.erEff || 2.1}:${c.tolVal || 0}:${c.tolMode || 'pct'}:${c.q || 0}:${c.esr || 0}:${c.srf || 0}:${c.esl || 0}:${c.lp || 0}:${c.cp || 0}:${c.loss || 0}`;
   }).join('|');
   const f0 = Math.max(1e-3, (st.f0Val || 1) * (st.f0Unit || 1e9));

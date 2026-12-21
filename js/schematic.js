@@ -83,19 +83,26 @@ function drawMiniElemV(kind, x, y1, y2, col, bodyFill, isIEC) {
   return out;
 }
 
-function slotWidthOf(c, showVals) {
-  if (c.type !== 'subgroup') return 58;
+function slotWidthOf(c, showVals, isMono = false) {
+  if (c.type !== 'subgroup') {
+    if (isMono && (isShunt(c) || c.type === 'openSeriesStub' || c.type === 'shortSeriesStub')) {
+      return showVals ? 84 : 70;
+    }
+    return 58;
+  }
   const n = Math.max(1, Math.min(3, (c.elements || []).length));
   if (c.mount === 'series' && c.groupType !== 'parallel') {
     return n >= 3 ? 112 : (n === 2 ? 88 : 58);
   }
   if (c.mount === 'shunt' && c.groupType === 'parallel') {
-    return n >= 3 ? 98 : (n === 2 ? 82 : 58);
+    const base = n >= 3 ? 98 : (n === 2 ? 82 : 58);
+    return isMono ? base + (showVals ? 30 : 20) : base;
   }
   if (c.mount === 'series' && c.groupType === 'parallel') {
     return showVals ? 84 : 66;
   }
-  return showVals ? (n >= 3 ? 82 : 78) : 58;
+  const base = showVals ? (n >= 3 ? 82 : 78) : 58;
+  return isMono ? base + 18 : base;
 }
 
 function schemCompColor(hex, isLight) {
@@ -196,7 +203,7 @@ export function buildSchematicSVG(fitWidth = false, theme = 'dark', monoComps = 
   const srcX = showPorts ? 56 : 26;
   const startX = showPorts ? 84 : 54;
   const endPad = (showZout ? 32 : 20) + (showPorts ? 54 : 22);
-  const widths = ordered.map(c => slotWidthOf(c, showVals));
+  const widths = ordered.map(c => slotWidthOf(c, showVals, isMono));
   const bodyW = ordered.length ? widths.reduce((a, b) => a + b, 0) : 72;
   const totalW = Math.max(264, startX + bodyW + endPad);
 
@@ -276,49 +283,149 @@ export function buildSchematicSVG(fitWidth = false, theme = 'dark', monoComps = 
     const segW = widths[cIdx];
     const col = c.enabled ? (isMono ? pal.monoInk : schemCompColor(c.color, isLight)) : pal.disabled;
     const op = c.enabled ? 1 : 0.4;
-    const mx = x + segW / 2;
+    const isShuntComp = isShunt(c);
+    const isHangStub = c.type === 'openSeriesStub' || c.type === 'shortSeriesStub';
+    const isSub = c.type === 'subgroup';
+    const isShuntParSub = isSub && c.mount === 'shunt' && c.groupType === 'parallel' && (c.elements || []).length > 1;
+    let mx = x + segW / 2;
+    if (isMono && !isSub && (isShuntComp || isHangStub)) {
+      mx = x + Math.min(26, Math.round(segW * 0.34));
+    } else if (isMono && isSub && c.mount === 'shunt' && !isShuntParSub) {
+      mx = x + Math.round((segW - 18) / 2);
+    }
     const isSel = state.selectedCompId === c.id && !noSel;
     const desId = isMono ? getCompDesignator(compsOrig, c.id) : '';
+    const cyMid = (topY + gndY) / 2;
 
     s += `<g opacity="${op}" ${noSel ? '' : `class="schem-comp" data-comp-id="${c.id}" style="cursor:pointer"`}>`;
     if (!noSel) {
       s += `<rect x="${x + 1}" y="0" width="${segW - 2}" height="${h}" rx="5" fill="${isSel ? pal.selFill : 'transparent'}" stroke="${isSel ? pal.selStroke : 'none'}" stroke-width="1" pointer-events="all"/>`;
     }
-    if (desId) {
-      s += `<text x="${x + 4}" y="${h - 4}" text-anchor="start" fill="${col}" opacity="0.82" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
-    }
 
-    if (c.type === 'subgroup') {
-      if (showVals) {
-        const lines = subgroupValueLines(c);
-        if (lines.length === 1) {
-          s += `<text x="${mx}" y="11" text-anchor="middle" fill="${col}" font-size="7.2" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+    if (isMono) {
+      if (isSub) {
+        const lines = showVals ? subgroupValueLines(c) : [];
+        if (c.mount === 'shunt') {
+          const nEls = Math.min(3, (c.elements || []).length);
+          const legGap = nEls === 3 ? 22 : 24;
+          const rightEdge = isShuntParSub ? (mx + ((nEls - 1) * legGap) / 2 + 9) : (mx + 10);
+          const allLines = [
+            ...(desId ? [{ txt: desId, fw: '700', fs: 7.4, op: 0.88 }] : []),
+            ...lines.map(t => ({ txt: t, fw: '400', fs: 6.7, op: 1 }))
+          ];
+          const lineH = 8.8;
+          const y0 = cyMid - ((allLines.length - 1) * lineH) / 2 + 2.5;
+          allLines.forEach((ln, li) => {
+            s += `<text x="${rightEdge}" y="${(y0 + li * lineH).toFixed(1)}" text-anchor="start" fill="${col}" opacity="${ln.op}" font-size="${ln.fs}" font-weight="${ln.fw}" font-family="monospace" pointer-events="none">${escSvg(ln.txt)}</text>`;
+          });
         } else {
-          s += `<text x="${mx}" y="8.5" text-anchor="middle" fill="${col}" font-size="6.7" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
-          s += `<text x="${mx}" y="16" text-anchor="middle" fill="${col}" font-size="6.7" font-family="monospace" pointer-events="none">${escSvg(lines[1])}</text>`;
+          const nEls = Math.min(3, (c.elements || []).length);
+          const aboveY = (c.groupType === 'parallel' && nEls >= 3) ? topY - 22 : (c.groupType === 'parallel' && nEls === 2 ? topY - 17 : topY - 12);
+          const belowY = (c.groupType === 'parallel' && nEls >= 3) ? topY + 28 : (c.groupType === 'parallel' && nEls === 2 ? topY + 23 : topY + 18);
+          if (desId) {
+            s += `<text x="${mx}" y="${aboveY}" text-anchor="middle" fill="${col}" opacity="0.86" font-size="7.4" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          }
+          if (lines.length === 1) {
+            s += `<text x="${mx}" y="${belowY}" text-anchor="middle" fill="${col}" font-size="7.0" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+          } else if (lines.length >= 2) {
+            s += `<text x="${mx}" y="${belowY - 2}" text-anchor="middle" fill="${col}" font-size="6.5" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+            s += `<text x="${mx}" y="${belowY + 6.5}" text-anchor="middle" fill="${col}" font-size="6.5" font-family="monospace" pointer-events="none">${escSvg(lines[1])}</text>`;
+          }
+        }
+      } else if (c.type === 'touchstone') {
+        const isCustomSym = c.symbolType && c.symbolType !== 'square' && !isShuntComp;
+        const custom = (c.customName || '').trim();
+        const flipMark = c.flipped && c.tsData && c.tsData.ports === 2 ? ' ⇄' : '';
+        const nameLbl = custom ? `${custom}${flipMark}` : (flipMark ? 'P2⇄P1' : '');
+        if (isShuntComp) {
+          const lx = mx + 14;
+          const allLines = [
+            ...(desId ? [{ txt: desId, fw: '700', fs: 7.5, op: 0.88 }] : []),
+            ...(nameLbl ? [{ txt: nameLbl, fw: '400', fs: 7.4, op: 1 }] : [])
+          ];
+          const lineH = 9.5;
+          const y0 = cyMid - ((allLines.length - 1) * lineH) / 2 + 2.5;
+          allLines.forEach((ln, li) => {
+            s += `<text x="${lx}" y="${(y0 + li * lineH).toFixed(1)}" text-anchor="start" fill="${col}" opacity="${ln.op}" font-size="${ln.fs}" font-weight="${ln.fw}" font-family="monospace" pointer-events="none">${escSvg(ln.txt)}</text>`;
+          });
+        } else {
+          if (desId) {
+            s += `<text x="${mx}" y="${topY - 12}" text-anchor="middle" fill="${col}" opacity="0.86" font-size="7.4" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          }
+          if (nameLbl) {
+            s += `<text x="${mx}" y="${topY + (isCustomSym ? 19 : 17.5)}" text-anchor="middle" fill="${col}" font-size="7.6" font-family="monospace" pointer-events="none">${escSvg(nameLbl)}</text>`;
+          } else if (isCustomSym) {
+            s += `<text x="${mx}" y="${topY + 18.5}" text-anchor="middle" fill="${col}" font-size="7.2" font-weight="600" opacity="0.88" font-family="sans-serif" pointer-events="none">SnP</text>`;
+          }
+        }
+      } else {
+        const lbl = showVals ? compShortLbl(c) : '';
+        if (isShuntComp) {
+          const lx = mx + (c.type === 'parC' ? 10 : (c.type === 'openShuntStub' || c.type === 'shortShuntStub' ? 8.5 : 9.5));
+          if (desId && lbl) {
+            s += `<text x="${lx}" y="${cyMid - 1.5}" text-anchor="start" fill="${col}" opacity="0.88" font-size="7.4" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+            s += `<text x="${lx}" y="${cyMid + 8.5}" text-anchor="start" fill="${col}" font-size="7.8" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          } else if (desId) {
+            s += `<text x="${lx}" y="${cyMid + 2.5}" text-anchor="start" fill="${col}" opacity="0.88" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          } else if (lbl) {
+            s += `<text x="${lx}" y="${cyMid + 2.5}" text-anchor="start" fill="${col}" font-size="7.8" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          }
+        } else if (isHangStub) {
+          const lx = mx + 9;
+          if (desId && lbl) {
+            s += `<text x="${lx}" y="${topY + 9}" text-anchor="start" fill="${col}" opacity="0.88" font-size="7.4" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+            s += `<text x="${lx}" y="${topY + 18.5}" text-anchor="start" fill="${col}" font-size="7.6" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          } else if (desId) {
+            s += `<text x="${lx}" y="${topY + 13}" text-anchor="start" fill="${col}" opacity="0.88" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          } else if (lbl) {
+            s += `<text x="${lx}" y="${topY + 13}" text-anchor="start" fill="${col}" font-size="7.6" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          }
+        } else {
+          if (desId) {
+            s += `<text x="${mx}" y="${topY - 11.5}" text-anchor="middle" fill="${col}" opacity="0.88" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          }
+          if (lbl) {
+            s += `<text x="${mx}" y="${topY + 17.5}" text-anchor="middle" fill="${col}" font-size="8.0" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          }
         }
       }
-    } else if (c.type === 'touchstone') {
-      const isCustomSym = c.symbolType && c.symbolType !== 'square' && !isShunt(c);
-      const custom = (c.customName || '').trim();
-      const flipMark = c.flipped && c.tsData && c.tsData.ports === 2 ? ' ⇄' : '';
-      let topLbl = '';
-      if (custom) {
-        topLbl = `${custom}${flipMark}`;
-      } else if (flipMark) {
-        topLbl = 'P2⇄P1';
-      }
-      if (topLbl) {
-        s += `<text x="${mx}" y="12" text-anchor="middle" fill="${col}" font-size="8" font-family="monospace" pointer-events="none">${escSvg(topLbl)}</text>`;
-      }
-      if (isCustomSym) {
-        // Place "SnP" indicator cleanly on the opposite side (below symbol) from the component name (top)
-        s += `<text x="${mx}" y="${topY + 18.5}" text-anchor="middle" fill="${col}" font-size="7.2" font-weight="600" opacity="0.88" font-family="sans-serif" pointer-events="none">SnP</text>`;
-      }
     } else {
-      const lbl = showVals ? compShortLbl(c) : '';
-      if (lbl) {
-        s += `<text x="${mx}" y="12" text-anchor="middle" fill="${col}" font-size="8.5" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+      if (desId) {
+        s += `<text x="${x + 4}" y="${h - 4}" text-anchor="start" fill="${col}" opacity="0.82" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+      }
+
+      if (c.type === 'subgroup') {
+        if (showVals) {
+          const lines = subgroupValueLines(c);
+          if (lines.length === 1) {
+            s += `<text x="${mx}" y="11" text-anchor="middle" fill="${col}" font-size="7.2" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+          } else {
+            s += `<text x="${mx}" y="8.5" text-anchor="middle" fill="${col}" font-size="6.7" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+            s += `<text x="${mx}" y="16" text-anchor="middle" fill="${col}" font-size="6.7" font-family="monospace" pointer-events="none">${escSvg(lines[1])}</text>`;
+          }
+        }
+      } else if (c.type === 'touchstone') {
+        const isCustomSym = c.symbolType && c.symbolType !== 'square' && !isShuntComp;
+        const custom = (c.customName || '').trim();
+        const flipMark = c.flipped && c.tsData && c.tsData.ports === 2 ? ' ⇄' : '';
+        let topLbl = '';
+        if (custom) {
+          topLbl = `${custom}${flipMark}`;
+        } else if (flipMark) {
+          topLbl = 'P2⇄P1';
+        }
+        if (topLbl) {
+          s += `<text x="${mx}" y="12" text-anchor="middle" fill="${col}" font-size="8" font-family="monospace" pointer-events="none">${escSvg(topLbl)}</text>`;
+        }
+        if (isCustomSym) {
+          // Place "SnP" indicator cleanly on the opposite side (below symbol) from the component name (top)
+          s += `<text x="${mx}" y="${topY + 18.5}" text-anchor="middle" fill="${col}" font-size="7.2" font-weight="600" opacity="0.88" font-family="sans-serif" pointer-events="none">SnP</text>`;
+        }
+      } else {
+        const lbl = showVals ? compShortLbl(c) : '';
+        if (lbl) {
+          s += `<text x="${mx}" y="12" text-anchor="middle" fill="${col}" font-size="8.5" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+        }
       }
     }
 

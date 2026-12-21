@@ -479,6 +479,24 @@ export function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customD
   let defaultStep = isFine ? 5 : 6;
 
   const allPts = pA.concat(...ovSamples.map(o => o.pts), tolPts);
+  const matchingRegionVals = (clampLo, clampHi) => {
+    const regs = Array.isArray(state.targets && state.targets.regions)
+      ? state.targets.regions.filter(r => r && r.enabled !== false && r.scope !== 'smith')
+      : [];
+    const out = [];
+    for (const reg of regs) {
+      let effVal = Number(reg.val);
+      if (!Number.isFinite(effVal)) continue;
+      let match = reg.metric === metric;
+      if (!match && reg.metric === 's11db' && metric === 'rl') { match = true; effVal = -effVal; }
+      else if (!match && reg.metric === 'rl' && metric === 's11db') { match = true; effVal = -effVal; }
+      else if (!match && reg.metric === 's22db' && metric === 's22') { match = true; effVal = -effVal; }
+      else if (!match && reg.metric === 's21' && metric === 'gain') { match = true; }
+      if (!match) continue;
+      out.push(Math.max(clampLo, Math.min(clampHi, effVal)));
+    }
+    return out;
+  };
   const minMaxArr = (arr) => {
     let mn = arr[0];
     let mx = arr[0];
@@ -501,6 +519,7 @@ export function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customD
       const tVal = 20 * Math.log10(Math.max(1e-5, getTargetRho()));
       if (Number.isFinite(tVal)) vals.push(Math.max(-80, tVal));
     }
+    vals.push(...matchingRegionVals(-80, 20));
     if (vals.length) {
       const { mn: minV, mx: maxV } = minMaxArr(vals);
       const pad = Math.max(2, (Math.max(0, maxV) - minV) * 0.12);
@@ -529,6 +548,7 @@ export function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customD
       const tVal = -20 * Math.log10(Math.max(1e-5, getTargetRho()));
       if (Number.isFinite(tVal)) vals.push(Math.min(80, tVal));
     }
+    vals.push(...matchingRegionVals(-20, 80));
     if (vals.length) {
       const { mn: minV, mx: maxV } = minMaxArr(vals);
       const pad = Math.max(2, (maxV - Math.min(0, minV)) * 0.12);
@@ -551,6 +571,7 @@ export function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customD
       const tVal = (1 + rho) / Math.max(1e-5, 1 - rho);
       if (Number.isFinite(tVal)) vals.push(Math.min(20, tVal));
     }
+    vals.push(...matchingRegionVals(1, 20));
     if (vals.length) {
       const { mx: maxV } = minMaxArr(vals);
       const pad = Math.max(0.4, (maxV - 1) * 0.12);
@@ -573,6 +594,7 @@ export function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customD
       const v = pt[k];
       if (Number.isFinite(v) && v > -150) vals.push(Math.max(-130, Math.min(60, v)));
     }
+    vals.push(...matchingRegionVals(-100, 40));
     if (vals.length) {
       const { mn: minV, mx: maxV } = minMaxArr(vals);
       const pad = Math.max(2, (maxV - minV) * 0.12);

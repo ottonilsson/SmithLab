@@ -52,7 +52,7 @@ import {
   configureResizers, isLand, getMinPlotHeightPx, getSchematicMaxFitH,
   enforceSplitterBounds, applyPaneSizeVars, initResizers
 } from './resizers.js';
-import { configureGeneratorUI, syncGenControls, initGenerateWorkspaceView } from './generator-ui.js';
+import { configureGeneratorUI, syncGenControls, initGenerateWorkspaceView, uiGetGenCfg, uiRunGeneratorSynthesis, uiHandleGenCopyAction } from './generator-ui.js';
 import { initFeedbackUI, isFeedbackPickActive, uiStopFbPicker } from './feedback.js';
 
 let colorId = null;
@@ -573,7 +573,11 @@ function renderBandsList() {
   });
 }
 
-// ==================== MULTI-PLOT SLOT CONTROLLERS (0..3) ====================
+// ==================== MULTI-PLOT SLOT CONTROLLERS (0..5) ====================
+let expandedSlotIdx = null;
+const ICON_EXPAND_PLOT = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+const ICON_SHRINK_PLOT = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+
 const slotRuntime = [0, 1, 2, 3, 4, 5].map(idx => {
   const canvas = document.getElementById(`plot-canvas-${idx}`);
   const ctx = canvas.getContext('2d');
@@ -584,6 +588,7 @@ const slotRuntime = [0, 1, 2, 3, 4, 5].map(idx => {
     hdrEl: document.getElementById(`slot-hdr-${idx}`),
     titleEl: document.getElementById(`slot-title-${idx}`),
     spanEl: document.getElementById(`slot-span-${idx}`),
+    expandEl: document.getElementById(`slot-expand-${idx}`),
     canvas,
     ctx,
     hoverEl,
@@ -1661,7 +1666,10 @@ function updateReadouts(netA, overlayNet, overlayKey = null, overlayMeta = null,
   }
   if (state.targets.qEnabled) tParts.push(`Q ≤ ${state.targets.qVal}`);
   if (state.targets.refEnabled) tParts.push(`Ref ${state.targets.refRe}${state.targets.refIm < 0 ? '−' : '+'}j${Math.abs(state.targets.refIm)} Ω`);
-  if (state.targets.lMatchZones) tParts.push('L-Zones');
+  if (state.targets.lMatchZones) {
+    const zm = state.targets.lMatchZoneMode || 'yinyang';
+    tParts.push(zm === 'rg' ? 'r/g Zones' : (zm === 'both' ? '4-Zone Map' : 'L/C Zones'));
+  }
   const activeRegCnt = Array.isArray(state.targets.regions) ? state.targets.regions.filter(r => r && r.enabled !== false).length : 0;
   if (activeRegCnt > 0) tParts.push(`${activeRegCnt} region${activeRegCnt > 1 ? 's' : ''}`);
   document.getElementById('sum-targets').textContent = tParts.length ? tParts.join(' · ') : 'Off';
@@ -1794,15 +1802,23 @@ function syncUIStates() {
 
   // Multi-Plot Layout & Split Drag Handles
   const n = getEffectiveSlotCount();
+  if (n <= 1 || (expandedSlotIdx !== null && expandedSlotIdx >= n)) {
+    expandedSlotIdx = null;
+  }
+  const isExpanded = expandedSlotIdx !== null;
   const isVert2 = n === 2 && state.splitDir === 'vertical';
   const viz = document.getElementById('viz-container');
-  viz.className = `layout-${n}`;
-  if (n === 2) viz.classList.add(isVert2 ? 'split-vertical' : 'split-horizontal');
+  if (isExpanded) {
+    viz.className = 'layout-1 slot-expanded';
+  } else {
+    viz.className = `layout-${n}`;
+    if (n === 2) viz.classList.add(isVert2 ? 'split-vertical' : 'split-horizontal');
+  }
 
   const colHandle = document.getElementById('plot-split-col');
   const rowHandle = document.getElementById('plot-split-row');
-  if (colHandle) colHandle.classList.toggle('hidden', !((n === 2 && !isVert2) || n === 3 || n === 4));
-  if (rowHandle) rowHandle.classList.toggle('hidden', !((n === 2 && isVert2) || n === 3 || n === 4));
+  if (colHandle) colHandle.classList.toggle('hidden', isExpanded || !((n === 2 && !isVert2) || n === 3 || n === 4));
+  if (rowHandle) rowHandle.classList.toggle('hidden', isExpanded || !((n === 2 && isVert2) || n === 3 || n === 4));
 
   const { fS, fE } = getSpan();
   const spanStr = fmtFreqSpan(fS, fE, state.freqUnitPref);
@@ -1810,8 +1826,20 @@ function syncUIStates() {
   for (let i = 0; i < 6; i++) {
     const sr = slotRuntime[i];
     const cfg = getDisplaySlotConfig(i);
-    const visible = i < n;
+    const visible = isExpanded ? (i === expandedSlotIdx) : (i < n);
     sr.slotEl.classList.toggle('hidden', !visible);
+    if (sr.expandEl) {
+      if (n > 1 && visible) {
+        sr.expandEl.classList.remove('hidden');
+        sr.expandEl.classList.toggle('active', isExpanded);
+        sr.expandEl.innerHTML = isExpanded ? ICON_SHRINK_PLOT : ICON_EXPAND_PLOT;
+        sr.expandEl.title = isExpanded ? 'Restore multi-plot view' : 'Expand plot to fill view';
+        sr.expandEl.setAttribute('aria-label', isExpanded ? 'Restore multi-plot view' : 'Expand plot');
+      } else {
+        sr.expandEl.classList.add('hidden');
+        sr.expandEl.classList.remove('active');
+      }
+    }
     if (!visible || !cfg) continue;
 
     const slotW = sr.slotEl.clientWidth || sr.geom.w || 300;
@@ -2024,6 +2052,11 @@ function syncInputs() {
   if (refIm) refIm.value = Number.isFinite(state.targets.refIm) ? state.targets.refIm : 0;
   const lzChk = document.getElementById('chk-target-lzones');
   if (lzChk) lzChk.checked = Boolean(state.targets.lMatchZones);
+  const lzSel = document.getElementById('sel-target-lzone-mode');
+  if (lzSel) {
+    lzSel.value = ['yinyang', 'rg', 'both'].includes(state.targets.lMatchZoneMode) ? state.targets.lMatchZoneMode : 'yinyang';
+    lzSel.style.opacity = state.targets.lMatchZones ? '1' : '0.6';
+  }
   document.getElementById('chk-sweep').checked = state.sweepEnabled;
   const roSwCard = document.getElementById('ro-sweep-card');
   if (roSwCard) roSwCard.classList.toggle('active', Boolean(state.sweepEnabled));
@@ -2050,19 +2083,57 @@ function addTargetRegion(kind = 'target') {
   if (!state.targets) state.targets = {};
   if (!Array.isArray(state.targets.regions)) state.targets.regions = [];
   const { fS, fE } = getSpan();
-  const fStartMHz = Math.max(0.001, Number((fS / 1e6).toPrecision(5)));
-  const fStopMHz = Math.max(fStartMHz + 0.001, Number((fE / 1e6).toPrecision(5)));
-  const id = Date.now() + Math.floor(Math.random() * 1000);
+  const span = Math.max(1e3, fE - fS);
   const isForb = kind === 'forbidden';
+  const nVis = getEffectiveSlotCount();
+  let firstRect = null;
+  for (let i = 0; i < nVis; i++) {
+    if (expandedSlotIdx !== null && i !== expandedSlotIdx) continue;
+    const cfg = getDisplaySlotConfig(i);
+    if (cfg && cfg.kind === 'rect') { firstRect = cfg; break; }
+  }
+  const hasRect = Boolean(firstRect);
+  let metric = 's21';
+  if (firstRect && firstRect.rectMetric) {
+    const rm = firstRect.rectMetric;
+    if (rm === 'gain') metric = 's21';
+    else if (rm === 's22') metric = 's22db';
+    else if (['s21', 's11db', 'rl', 'vswr', 's22db', 's12db'].includes(rm)) metric = rm;
+  }
+  let op = 'ge';
+  let val = -3;
+  if (hasRect) {
+    if (metric === 's21' || metric === 's12db') {
+      op = 'ge';
+      val = isForb ? -20 : -3;
+    } else if (metric === 's11db' || metric === 's22db') {
+      op = isForb ? 'ge' : 'le';
+      val = -10;
+    } else if (metric === 'rl') {
+      op = isForb ? 'le' : 'ge';
+      val = 10;
+    } else if (metric === 'vswr') {
+      op = isForb ? 'ge' : 'le';
+      val = 2;
+    }
+  } else {
+    op = isForb ? 'le' : 'ge';
+    val = 10;
+  }
+  const rFS = isForb ? (fS + span * 0.65) : (fS + span * 0.25);
+  const rFE = isForb ? fE : (fS + span * 0.75);
+  const fStartMHz = Math.max(0.001, Number((rFS / 1e6).toPrecision(5)));
+  const fStopMHz = Math.max(fStartMHz + 0.001, Number((rFE / 1e6).toPrecision(5)));
+  const id = Date.now() + Math.floor(Math.random() * 1000);
   state.targets.regions.push({
     id,
     kind: isForb ? 'forbidden' : 'target',
-    scope: 'rect',
-    metric: 's21',
+    scope: hasRect ? 'rect' : 'smith',
+    metric,
     fStartMHz,
     fStopMHz,
-    op: isForb ? 'le' : 'ge',
-    val: isForb ? -30 : -3,
+    op,
+    val,
     smithType: 'rl',
     enabled: true,
     label: ''
@@ -2082,30 +2153,42 @@ function renderTargetRegions() {
   }
   host.innerHTML = regs.map((r, idx) => {
     const isForb = r.kind === 'forbidden';
+    const isSmith = r.scope === 'smith';
     const kindCls = isForb ? 'region-badge-forbidden' : 'region-badge-target';
     const kindTxt = isForb ? 'Keep-out' : 'Target';
-    const bodyHtml = `<select class="rf-select region-sel" data-reg-f="metric" data-reg-i="${idx}">
-        <option value="s21" ${r.metric === 's21' ? 'selected' : ''}>|S₂₁| (dB)</option>
-        <option value="s11db" ${r.metric === 's11db' ? 'selected' : ''}>|S₁₁| (dB)</option>
-        <option value="rl" ${r.metric === 'rl' ? 'selected' : ''}>RL (dB)</option>
-        <option value="vswr" ${r.metric === 'vswr' ? 'selected' : ''}>VSWR</option>
-        <option value="s22db" ${r.metric === 's22db' ? 'selected' : ''}>|S₂₂| (dB)</option>
-        <option value="s12db" ${r.metric === 's12db' ? 'selected' : ''}>|S₁₂| (dB)</option>
-      </select>
-      <select class="rf-select region-sel" data-reg-f="op" data-reg-i="${idx}">
-        <option value="ge" ${r.op !== 'le' ? 'selected' : ''}>≥</option>
-        <option value="le" ${r.op === 'le' ? 'selected' : ''}>≤</option>
-      </select>
-      <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="val" data-reg-i="${idx}" value="${Number(r.val)}" title="Threshold value" />
-      <span class="mono sub-lbl">MHz:</span>
-      <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="fStartMHz" data-reg-i="${idx}" value="${Number(r.fStartMHz)}" title="Start (MHz)" />
-      <span class="mono sub-lbl">–</span>
-      <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="fStopMHz" data-reg-i="${idx}" value="${Number(r.fStopMHz)}" title="Stop (MHz)" />`;
+    const bodyHtml = isSmith
+      ? `<select class="rf-select region-sel" data-reg-f="smithType" data-reg-i="${idx}">
+          <option value="rl" ${r.smithType === 'rl' ? 'selected' : ''}>RL (dB)</option>
+          <option value="vswr" ${r.smithType === 'vswr' ? 'selected' : ''}>VSWR</option>
+          <option value="q" ${r.smithType === 'q' ? 'selected' : ''}>Max Q</option>
+        </select>
+        <span class="mono sub-lbl">${r.smithType === 'rl' ? (isForb ? '≤' : '≥') : (isForb ? '≥' : '≤')}</span>
+        <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="val" data-reg-i="${idx}" value="${Number(r.val)}" title="Threshold value" />`
+      : `<select class="rf-select region-sel" data-reg-f="metric" data-reg-i="${idx}">
+          <option value="s21" ${r.metric === 's21' ? 'selected' : ''}>|S₂₁| (dB)</option>
+          <option value="s11db" ${r.metric === 's11db' ? 'selected' : ''}>|S₁₁| (dB)</option>
+          <option value="rl" ${r.metric === 'rl' ? 'selected' : ''}>RL (dB)</option>
+          <option value="vswr" ${r.metric === 'vswr' ? 'selected' : ''}>VSWR</option>
+          <option value="s22db" ${r.metric === 's22db' ? 'selected' : ''}>|S₂₂| (dB)</option>
+          <option value="s12db" ${r.metric === 's12db' ? 'selected' : ''}>|S₁₂| (dB)</option>
+        </select>
+        <select class="rf-select region-sel" data-reg-f="op" data-reg-i="${idx}">
+          <option value="ge" ${r.op !== 'le' ? 'selected' : ''}>≥</option>
+          <option value="le" ${r.op === 'le' ? 'selected' : ''}>≤</option>
+        </select>
+        <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="val" data-reg-i="${idx}" value="${Number(r.val)}" title="Threshold value" />
+        <span class="mono sub-lbl">MHz:</span>
+        <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="fStartMHz" data-reg-i="${idx}" value="${Number(r.fStartMHz)}" title="Start (MHz)" />
+        <span class="mono sub-lbl">–</span>
+        <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="fStopMHz" data-reg-i="${idx}" value="${Number(r.fStopMHz)}" title="Stop (MHz)" />`;
     return `<div class="region-row ${r.enabled === false ? 'muted' : ''}">
       <div class="region-row-top">
         <input type="checkbox" class="chk-blue" data-reg-f="enabled" data-reg-i="${idx}" ${r.enabled !== false ? 'checked' : ''} title="Enable mask" />
         <button type="button" class="region-kind-btn ${kindCls}" data-reg-act="toggle-kind" data-reg-i="${idx}" title="Toggle Target / Keep-out">${kindTxt}</button>
-        <span class="mono sub-lbl" style="margin-left:auto;">Rect Mask</span>
+        <select class="rf-select region-sel" data-reg-f="scope" data-reg-i="${idx}" style="margin-left:auto;" title="Plot target scope">
+          <option value="rect" ${!isSmith ? 'selected' : ''}>Rect</option>
+          <option value="smith" ${isSmith ? 'selected' : ''}>Smith</option>
+        </select>
         <button type="button" class="icon-btn btn-mini btn-del-dark region-del-btn" data-reg-act="del" data-reg-i="${idx}" title="Remove mask">×</button>
       </div>
       <div class="region-row-bot">${bodyHtml}</div>
@@ -2135,6 +2218,18 @@ function renderTargetRegions() {
       if (!r) return;
       if (f === 'enabled') {
         r.enabled = el.checked;
+        renderTargetRegions();
+      } else if (f === 'scope') {
+        r.scope = el.value === 'smith' ? 'smith' : 'rect';
+        if (r.scope === 'smith') {
+          if (!['rl', 'vswr', 'q'].includes(r.smithType)) r.smithType = 'rl';
+          if (!(Number(r.val) > 0)) r.val = r.smithType === 'rl' ? 10 : 2;
+        }
+        renderTargetRegions();
+      } else if (f === 'smithType') {
+        r.smithType = ['rl', 'vswr', 'q'].includes(el.value) ? el.value : 'rl';
+        if (r.smithType === 'rl' && Number(r.val) < 3) r.val = 10;
+        else if ((r.smithType === 'vswr' || r.smithType === 'q') && Number(r.val) > 6) r.val = 2;
         renderTargetRegions();
       } else if (f === 'metric' || f === 'op') {
         r[f] = el.value;
@@ -2944,8 +3039,12 @@ const inspectCallbacks = {
   onUpdateInspectPortExt: (k, pIdx, val, commit) => {
     const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
     if (!comp) return;
-    const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
-    comp[pKey] = Number(val) || 0;
+    if (pIdx === 'patch' && val && typeof val === 'object') {
+      Object.assign(comp, val);
+    } else {
+      const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
+      comp[pKey] = Number(val) || 0;
+    }
     if (commit) {
       commitHistory(true);
       updateAll(true);
@@ -2984,6 +3083,7 @@ function updateAll(rebuildList = false, fastMarkerOnly = false) {
 
   const n = getEffectiveSlotCount();
   for (let i = 0; i < n; i++) {
+    if (expandedSlotIdx !== null && i !== expandedSlotIdx) continue;
     renderSlot(slotRuntime[i], fHz, cacheNet);
   }
 
@@ -3438,6 +3538,7 @@ document.querySelectorAll('[data-ws]').forEach(btn => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.ws;
     if (switchWorkspace(target)) {
+      expandedSlotIdx = null;
       closeAllPopovers();
       if (target === 'generate') {
         initGenerateWorkspaceView();
@@ -3539,14 +3640,18 @@ function openActiveCircuitInTuner() {
     showToast('Add components first to tune in Generator');
     return;
   }
+  const srcKey = state.activeCircuit || 'A';
+  closeAllPopovers();
+  switchWorkspace('generate');
   const cfg = uiGetGenCfg();
   cfg.category = 'tune';
-  cfg.tuneSourceCircuit = state.activeCircuit || 'A';
-  switchWorkspace('generate');
+  cfg.tuneSourceCircuit = srcKey;
   syncInputs();
   syncGenControls();
-  uiRunGeneratorSynthesis(false);
+  uiRunGeneratorSynthesis(true);
+  commitHistory(true);
   updateAll(true);
+  setTimeout(resizeAll, 20);
 }
 
 bindSplitMenu('btn-net-clone-menu', 'menu-net-clone', 'data-clone-act', (act) => {
@@ -4394,11 +4499,22 @@ document.querySelectorAll('[data-lock-scope]').forEach(scope => {
 
 document.querySelectorAll('[data-plot-layout]').forEach(btn => {
   btn.addEventListener('click', () => {
+    expandedSlotIdx = null;
     state.plotLayout = btn.dataset.plotLayout;
     syncLegacyAliases();
     saveStorage();
     updateAll(false);
     setTimeout(resizeAll, 20);
+  });
+});
+document.querySelectorAll('[data-expand-slot]').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const idx = parseInt(btn.dataset.expandSlot, 10);
+    if (!Number.isFinite(idx)) return;
+    expandedSlotIdx = (expandedSlotIdx === idx) ? null : idx;
+    syncUIStates();
+    resizeAll();
   });
 });
 document.querySelectorAll('[data-split-dir]').forEach(btn => {
@@ -5283,6 +5399,7 @@ document.getElementById('btn-do-reset-layout').addEventListener('click', () => {
     'Reset plot layout, split ratios, zoom, and resizable pane sizes to defaults? Your circuits and Touchstone files are preserved.',
     () => {
       resetLayoutOnly();
+      expandedSlotIdx = null;
       document.documentElement.style.removeProperty('--top-pane-h');
       document.documentElement.style.removeProperty('--left-pane-w');
       applyPaneSizeVars();
@@ -5290,7 +5407,8 @@ document.getElementById('btn-do-reset-layout').addEventListener('click', () => {
       syncInputs();
       saveStorage();
       updateAll(true);
-      setTimeout(resizeAll, 20);
+      requestAnimationFrame(() => resizeAll());
+      setTimeout(resizeAll, 60);
       showToast('Reset plot layout & pane sizes');
     },
     { saveHint: false, okLabel: 'Reset Layout' }
@@ -5303,6 +5421,7 @@ document.getElementById('btn-do-reset-all').addEventListener('click', () => {
     'Reset all circuits, Touchstone files, plot layouts, and global settings back to factory defaults?',
     () => {
       resetState(); isDirty = false;
+      expandedSlotIdx = null;
       try { localStorage.removeItem(WELCOME_SEEN_KEY); } catch (_) {}
       document.documentElement.style.removeProperty('--top-pane-h');
       document.documentElement.style.removeProperty('--left-pane-w');
@@ -5321,7 +5440,8 @@ document.getElementById('btn-do-reset-all').addEventListener('click', () => {
       syncValueLocksUI();
       commitHistory(true);
       updateAll(true);
-      setTimeout(resizeAll, 20);
+      requestAnimationFrame(() => resizeAll());
+      setTimeout(resizeAll, 60);
       showToast('All settings & workspaces reset');
       setTimeout(() => openWelcomeModal(true), 80);
     },
@@ -5726,6 +5846,14 @@ if (lzChkEl) lzChkEl.addEventListener('change', (e) => {
   commitHistory(true);
   updateAll(false);
 });
+const lzSelEl = document.getElementById('sel-target-lzone-mode');
+if (lzSelEl) lzSelEl.addEventListener('change', (e) => {
+  state.targets.lMatchZoneMode = ['yinyang', 'rg', 'both'].includes(e.target.value) ? e.target.value : 'yinyang';
+  state.targets.lMatchZones = true;
+  syncInputs();
+  commitHistory(true);
+  updateAll(false);
+});
 bindExprField(document.getElementById('inp-target-ref-re'), {
   label: 'Ref R (Ω)',
   min: 0,
@@ -5970,6 +6098,21 @@ window.addEventListener('keydown', (e) => {
     const welM = document.getElementById('modal-welcome');
     if (welM && !welM.classList.contains('hidden')) {
       closeModal('modal-welcome');
+      return;
+    }
+    const fsEl = document.getElementById('fs-overlay');
+    const anyModalOpen = ['modal-add', 'modal-templates', 'modal-settings', 'modal-headings', 'modal-ts-table', 'modal-project', 'modal-export-ts', 'modal-snp-ports', 'modal-confirm', 'modal-png', 'modal-feedback', 'modal-welcome', 'modal-info'].some(id => {
+      const m = document.getElementById(id);
+      return m && !m.classList.contains('hidden');
+    });
+    const anyPopOpen = ['chart-popover', 'pane-popover', 'readout-popover', 'schem-popover', 'mode-popover'].some(id => {
+      const p = document.getElementById(id);
+      return p && !p.classList.contains('hidden');
+    });
+    if (expandedSlotIdx !== null && (!fsEl || fsEl.classList.contains('hidden')) && !anyModalOpen && !anyPopOpen) {
+      expandedSlotIdx = null;
+      syncUIStates();
+      resizeAll();
       return;
     }
     closeFullscreen();

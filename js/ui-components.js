@@ -1,7 +1,7 @@
 // =========================================================================
 // COMPONENT LIST, INSPECT GRID, THUMB-ONLY SLIDER GUARD, LONG-PRESS DND & GROUPS
 // =========================================================================
-import { COMP_LABELS, getTLParams, evalAmpS2P, subElemShortLbl, subgroupTitle, fmtFreq, fmtFreqSpan, fmtStepVal, compShortLbl, evalMathExpr, isESeriesCompType, snapToESeries, stepESeries, buildESeriesGrid, findNearestESeriesIdx, fmtESeriesVal, getCompDesignator } from './rf-math.js';
+import { COMP_LABELS, getTLParams, evalAmpS2P, subElemShortLbl, subgroupTitle, fmtFreq, fmtFreqSpan, fmtStepVal, compShortLbl, evalMathExpr, isESeriesCompType, snapToESeries, stepESeries, buildESeriesGrid, findNearestESeriesIdx, fmtESeriesVal, getCompDesignator, portExtPsToDisplay, portExtDisplayToPs, estimateAutoPortExtPs } from './rf-math.js';
 import { parseTouchstone, parseTouchstoneFile, generateSampleS2P, generateSampleS1P, generateSampleActiveS2P } from './touchstone.js';
 import { buildMiniInspectLadderSVG } from './schematic.js';
 import {
@@ -12,6 +12,59 @@ import {
 const R_UNIT_OPTS = [[1e-3, 'mΩ'], [1, 'Ω'], [1e3, 'kΩ'], [1e6, 'MΩ']];
 const L_UNIT_OPTS = [[1e-12, 'pH'], [1e-9, 'nH'], [1e-6, 'µH'], [1e-3, 'mH'], [1, 'H']];
 const C_UNIT_OPTS = [[1e-18, 'aF'], [1e-15, 'fF'], [1e-12, 'pF'], [1e-9, 'nF'], [1e-6, 'µF'], [1e-3, 'mF']];
+
+function fmtPortExtDisp(ps, mode, er, f0Hz) {
+  const raw = portExtPsToDisplay(Number(ps) || 0, mode, er, f0Hz);
+  if (Math.abs(raw) < 1e-9) return '';
+  return String(Number(raw.toPrecision(6)));
+}
+
+function buildPortExtHtml(c, is2Port, opts = {}) {
+  const isInspect = Boolean(opts.isInspect);
+  const kAttr = isInspect ? ` data-ikey="${escHtml(opts.key || '')}"` : '';
+  const actAttr = isInspect ? 'data-iact' : 'data-act';
+  const actPfx = isInspect ? 'ext-' : 'ts-ext-';
+  const inpCls = isInspect ? 'inspect-ext-inp' : 'ts-ext-inp';
+  const inpAttr = isInspect ? 'data-iext' : 'data-ts-ext';
+  const mode = ['ps', 'mm', 'deg'].includes(c.portExtMode) ? c.portExtMode : 'ps';
+  const er = (Number.isFinite(Number(c.portExtEr)) && Number(c.portExtEr) >= 1) ? Number(c.portExtEr) : 1;
+  const f0Hz = getFreqHz();
+  const ext1 = Number(c.portExt1Ps) || 0;
+  const ext2 = Number(c.portExt2Ps) || 0;
+  const loss1 = Number(c.portExtLoss1) || 0;
+  const loss2 = Number(c.portExtLoss2) || 0;
+  const linked = Boolean(is2Port && c.portExtLinked);
+  const isOpen = Boolean(c.portExtOpen);
+  const hasAny = ext1 !== 0 || loss1 !== 0 || (is2Port && (ext2 !== 0 || loss2 !== 0));
+  const hasMoreCfg = loss1 !== 0 || (is2Port && loss2 !== 0) || er !== 1 || linked;
+  const v1 = fmtPortExtDisp(ext1, mode, er, f0Hz);
+  const v2 = fmtPortExtDisp(ext2, mode, er, f0Hz);
+  const unitLabel = mode === 'deg' ? '°@f₀' : mode;
+  return `<div class="ts-ext-wrap${isInspect ? ' inspect-ext-wrap' : ''}">
+    <div class="ts-ext-row" title="Port Extension / De-embedding (+ removes fixture delay/loss toward DUT, − adds fixture delay/loss)">
+      <span class="sub-lbl">${isInspect ? 'Ext' : 'Port Ext'}</span>
+      <label class="ts-ext-fld"><span class="mono sub-lbl">P1</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ${inpCls}" ${inpAttr}="1"${kAttr} value="${v1}" placeholder="0" /></label>
+      ${is2Port ? `<label class="ts-ext-fld"><span class="mono sub-lbl">P2</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ${inpCls}" ${inpAttr}="2"${kAttr} value="${v2}" placeholder="0" ${linked ? 'disabled title="Linked to P1"' : ''} /></label>` : ''}
+      <select class="rf-select ts-ext-unit" ${isInspect ? 'data-iext-mode="1"' : 'data-ts-ext-mode="1"'}${kAttr} title="Extension unit (ps, physical length mm, or electrical degrees at f₀)">
+        <option value="ps" ${mode === 'ps' ? 'selected' : ''}>ps</option>
+        <option value="mm" ${mode === 'mm' ? 'selected' : ''}>mm</option>
+        <option value="deg" ${mode === 'deg' ? 'selected' : ''}>°@f₀</option>
+      </select>
+      <div class="ts-ext-actions">
+        ${(ext1 !== 0 || (is2Port && ext2 !== 0)) ? `<button type="button" class="btn btn-xs ts-ext-btn" ${actAttr}="${actPfx}neg"${kAttr} title="Flip extension sign (+ ↔ −)">±</button>` : ''}
+        ${hasAny ? `<button type="button" class="btn btn-xs ts-ext-reset" ${actAttr}="${actPfx}reset"${kAttr} title="Clear port extensions &amp; loss">0</button>` : ''}
+        <button type="button" class="btn btn-xs ts-ext-btn ${(isOpen || hasMoreCfg) ? 'active' : ''}" ${actAttr}="${actPfx}more"${kAttr} title="More port extension options (ε_eff, loss, link, auto)">⋯</button>
+      </div>
+    </div>
+    ${isOpen ? `<div class="ts-ext-more">
+      <label class="ts-ext-fld" title="Effective dielectric constant ε_eff (used for mm unit conversion)"><span class="mono sub-lbl">ε<sub>eff</sub></span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp-sm" ${isInspect ? 'data-iext-opt="er"' : 'data-ts-ext-opt="er"'}${kAttr} value="${er}" /></label>
+      <label class="ts-ext-fld" title="Fixture insertion loss at f₀ (+dB compensates/removes loss, scales as √(f/f₀))"><span class="mono sub-lbl">L1</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp-sm" ${isInspect ? 'data-iext-opt="loss1"' : 'data-ts-ext-opt="loss1"'}${kAttr} value="${loss1 !== 0 ? loss1 : ''}" placeholder="0" /><span class="mono sub-lbl">dB</span></label>
+      ${is2Port ? `<label class="ts-ext-fld" title="Port 2 fixture insertion loss at f₀ (dB)"><span class="mono sub-lbl">L2</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp-sm" ${isInspect ? 'data-iext-opt="loss2"' : 'data-ts-ext-opt="loss2"'}${kAttr} value="${loss2 !== 0 ? loss2 : ''}" placeholder="0" ${linked ? 'disabled' : ''} /><span class="mono sub-lbl">dB</span></label>` : ''}
+      ${is2Port ? `<label class="ts-ext-link-lbl" title="Mirror P1 delay and loss to P2"><input type="checkbox" class="chk-blue" ${isInspect ? 'data-iext-link="1"' : 'data-ts-ext-link="1"'}${kAttr} ${linked ? 'checked' : ''} />Link P1=P2</label>` : ''}
+      <button type="button" class="btn btn-xs ts-ext-btn" ${actAttr}="${actPfx}auto"${kAttr} title="Estimate electrical delay from Open/Short phase slope (${unitLabel})">Auto</button>
+    </div>` : ''}
+  </div>`;
+}
 
 function unitOptionsHtml(opts, curVal) {
   const v = Number(curVal) || opts[1][0];
@@ -620,12 +673,7 @@ export function renderCompList(callbacks) {
             <button class="${c.s1pMode === 'load' ? 'active' : ''}" data-act="set-key" data-key="s1pMode" data-val="load" title="Replace downstream load with this .s1p impedance">Load</button>
           </div>
         </div>` : ''}
-        ${hasData ? `<div class="ts-ext-row" title="Port Extension / De-embedding delay (+ps removes electrical delay toward DUT, −ps adds line delay)">
-          <span class="sub-lbl">Port Ext</span>
-          <label class="ts-ext-fld"><span class="mono sub-lbl">P1</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp" data-ts-ext="1" value="${ext1 !== 0 ? ext1 : ''}" placeholder="0" /><span class="mono sub-lbl">ps</span></label>
-          ${is2Port ? `<label class="ts-ext-fld"><span class="mono sub-lbl">P2</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp" data-ts-ext="2" value="${ext2 !== 0 ? ext2 : ''}" placeholder="0" /><span class="mono sub-lbl">ps</span></label>` : ''}
-          ${(ext1 !== 0 || (is2Port && ext2 !== 0)) ? `<button class="btn btn-xs ts-ext-reset" data-act="ts-ext-reset" title="Clear port extensions to 0 ps">0</button>` : ''}
-        </div>` : ''}
+        ${hasData ? buildPortExtHtml(c, is2Port, { isInspect: false }) : ''}
         <div class="ts-meta-grid">
           <input type="text" placeholder="Custom name" value="${escHtml(c.customName || '')}" class="rf-input ts-custom-name" />
           <label class="ts-style-wrap">
@@ -1619,38 +1667,50 @@ export function renderCompList(callbacks) {
       const pIdx = einp.dataset.tsExt === '2' ? 2 : 1;
       const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
       let skipExtChg = false;
+      const applyPs = (c, ps) => {
+        c[pKey] = ps;
+        if (pIdx === 1 && c.portExtLinked && c.tsData && c.tsData.ports === 2) c.portExt2Ps = ps;
+      };
       einp.addEventListener('input', () => {
         if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
         const c = getComps().find(x => x.id === id);
         if (!c) return;
         const raw = einp.value.trim();
         if (!raw) {
-          c[pKey] = 0;
+          applyPs(c, 0);
           einp.classList.remove('input-invalid');
           onUpdateAll(false);
           return;
         }
         const ev = evalMathExpr(raw);
-        if (!ev.ok || Math.abs(ev.value) > 50000) return;
+        if (!ev.ok) return;
+        const ps = portExtDisplayToPs(ev.value, c.portExtMode || 'ps', c.portExtEr || 1, getFreqHz());
+        if (!Number.isFinite(ps) || Math.abs(ps) > 50000) return;
         einp.classList.remove('input-invalid');
-        c[pKey] = ev.value;
+        applyPs(c, ps);
         onUpdateAll(false);
       });
       const commitExt = () => {
         if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
         const c = getComps().find(x => x.id === id);
         if (!c) return;
+        const mode = c.portExtMode || 'ps';
+        const er = c.portExtEr || 1;
+        const f0Hz = getFreqHz();
+        const uLbl = mode === 'deg' ? '°@f₀' : mode;
+        const maxAbs = Math.max(50000, Math.abs(portExtPsToDisplay(50000, mode, er, f0Hz)));
         evalFieldExpr(einp, {
-          label: `Port ${pIdx} Extension (ps)`,
-          min: -50000,
-          max: 50000,
+          label: `Port ${pIdx} Extension (${uLbl})`,
+          min: -maxAbs,
+          max: maxAbs,
           allowEmpty: true,
           emptyVal: 0,
-          getPrev: () => (Number(c[pKey]) ? Number(c[pKey]) : ''),
-          format: v => (Number(v) ? String(Number(Number(v).toPrecision(7))) : ''),
+          getPrev: () => fmtPortExtDisp(c[pKey], mode, er, f0Hz),
+          format: v => (Number(v) ? String(Number(Number(v).toPrecision(6))) : ''),
           showToastFn: onShowToast,
           onValid: (v) => {
-            c[pKey] = Number(v) || 0;
+            const ps = portExtDisplayToPs(Number(v) || 0, mode, er, f0Hz);
+            applyPs(c, Math.max(-50000, Math.min(50000, ps)));
             onPushHistory(true);
             onUpdateAll(true);
           }
@@ -1662,6 +1722,50 @@ export function renderCompList(callbacks) {
       einp.addEventListener('change', () => {
         if (skipExtChg) { skipExtChg = false; return; }
         commitExt();
+      });
+    });
+    cardEl.querySelectorAll('[data-ts-ext-mode]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
+        const c = getComps().find(x => x.id === id);
+        if (!c) return;
+        c.portExtMode = ['ps', 'mm', 'deg'].includes(sel.value) ? sel.value : 'ps';
+        onPushHistory(true);
+        onUpdateAll(true);
+      });
+    });
+    cardEl.querySelectorAll('[data-ts-ext-link]').forEach(chk => {
+      chk.addEventListener('change', () => {
+        if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
+        const c = getComps().find(x => x.id === id);
+        if (!c) return;
+        c.portExtLinked = chk.checked;
+        if (c.portExtLinked) {
+          c.portExt2Ps = c.portExt1Ps;
+          c.portExtLoss2 = c.portExtLoss1;
+        }
+        onPushHistory(true);
+        onUpdateAll(true);
+      });
+    });
+    cardEl.querySelectorAll('[data-ts-ext-opt]').forEach(oinp => {
+      const optKey = oinp.dataset.tsExtOpt;
+      oinp.addEventListener('change', () => {
+        if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
+        const c = getComps().find(x => x.id === id);
+        if (!c) return;
+        const raw = oinp.value.trim();
+        const ev = raw ? evalMathExpr(raw) : { ok: true, value: optKey === 'er' ? 1 : 0 };
+        if (!ev.ok) { onUpdateAll(true); return; }
+        if (optKey === 'er') c.portExtEr = Math.max(1, Math.min(100, ev.value));
+        else if (optKey === 'loss1') {
+          c.portExtLoss1 = Math.max(-40, Math.min(40, ev.value));
+          if (c.portExtLinked && c.tsData && c.tsData.ports === 2) c.portExtLoss2 = c.portExtLoss1;
+        } else if (optKey === 'loss2') {
+          c.portExtLoss2 = Math.max(-40, Math.min(40, ev.value));
+        }
+        onPushHistory(true);
+        onUpdateAll(true);
       });
     });
 
@@ -1757,9 +1861,42 @@ export function renderCompList(callbacks) {
           if (c) {
             c.portExt1Ps = 0;
             c.portExt2Ps = 0;
+            c.portExtLoss1 = 0;
+            c.portExtLoss2 = 0;
             onPushHistory(true);
             onUpdateAll(true);
-            onShowToast('Port extensions reset to 0 ps');
+            onShowToast('Port extensions & loss reset');
+          }
+        } else if (act === 'ts-ext-neg') {
+          const c = getComps().find(x => x.id === id);
+          if (c) {
+            c.portExt1Ps = -(Number(c.portExt1Ps) || 0);
+            c.portExt2Ps = -(Number(c.portExt2Ps) || 0);
+            onPushHistory(true);
+            onUpdateAll(true);
+          }
+        } else if (act === 'ts-ext-more') {
+          const c = getComps().find(x => x.id === id);
+          if (c) {
+            c.portExtOpen = !c.portExtOpen;
+            onUpdateAll(true);
+          }
+        } else if (act === 'ts-ext-auto') {
+          const c = getComps().find(x => x.id === id);
+          if (c && c.tsData) {
+            const p1 = estimateAutoPortExtPs(c.tsData, c.flipped ? 2 : 1);
+            const p2 = c.tsData.ports === 2 ? estimateAutoPortExtPs(c.tsData, c.flipped ? 1 : 2) : null;
+            if (p1 === null) {
+              onShowToast('Auto-delay needs ≥2 valid reflection points');
+            } else {
+              c.portExt1Ps = p1;
+              if (c.tsData.ports === 2) {
+                c.portExt2Ps = c.portExtLinked ? p1 : (p2 !== null ? p2 : p1);
+              }
+              onPushHistory(true);
+              onUpdateAll(true);
+              onShowToast(`Auto delay: P1 ${p1} ps${c.tsData.ports === 2 ? `, P2 ${c.portExt2Ps} ps` : ''}`);
+            }
           }
         }
         else if (act === 'drawer') onToggleDrawer(id, btn.dataset.key);
@@ -1933,12 +2070,7 @@ export function renderInspectGrid(callbacks) {
         <span>${escHtml(spanTxt)}</span>
         <span class="muted">${ptsTxt}</span>
       </div>
-      <div class="ts-ext-row inspect-ext-row" title="Port Extension / De-embedding delay (+ps removes electrical delay toward DUT, −ps adds line delay)">
-        <span class="sub-lbl">Ext</span>
-        <label class="ts-ext-fld"><span class="mono sub-lbl">P1</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr inspect-ext-inp" data-iext="1" data-ikey="${k}" value="${ext1 !== 0 ? ext1 : ''}" placeholder="0" /><span class="mono sub-lbl">ps</span></label>
-        ${is2P ? `<label class="ts-ext-fld"><span class="mono sub-lbl">P2</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr inspect-ext-inp" data-iext="2" data-ikey="${k}" value="${ext2 !== 0 ? ext2 : ''}" placeholder="0" /><span class="mono sub-lbl">ps</span></label>` : ''}
-        ${(ext1 !== 0 || (is2P && ext2 !== 0)) ? `<button class="btn btn-xs ts-ext-reset" data-iact="ext-reset" data-ikey="${k}" title="Clear port extensions to 0 ps">0</button>` : ''}
-      </div>
+      ${buildPortExtHtml(comp, is2P, { isInspect: true, key: k })}
       <div class="inspect-card-foot">
         <div class="inline-grp">
           <label class="icon-btn btn-mini" style="cursor:pointer;" title="Replace Touchstone File">
@@ -2113,33 +2245,54 @@ export function renderInspectGrid(callbacks) {
     let skipExt = false;
     einp.addEventListener('click', (e) => e.stopPropagation());
     einp.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const makePatch = (comp, ps) => {
+      const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
+      const patch = { [pKey]: ps };
+      if (pIdx === 1 && comp && comp.portExtLinked && comp.tsData && comp.tsData.ports === 2) {
+        patch.portExt2Ps = ps;
+      }
+      return patch;
+    };
     einp.addEventListener('input', () => {
       if (!onUpdateInspectPortExt) return;
+      const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+      if (!comp) return;
       const raw = einp.value.trim();
       if (!raw) {
         einp.classList.remove('input-invalid');
-        onUpdateInspectPortExt(k, pIdx, 0, false);
+        onUpdateInspectPortExt(k, 'patch', makePatch(comp, 0), false);
         return;
       }
       const ev = evalMathExpr(raw);
-      if (!ev.ok || Math.abs(ev.value) > 50000) return;
+      if (!ev.ok) return;
+      const ps = portExtDisplayToPs(ev.value, comp.portExtMode || 'ps', comp.portExtEr || 1, getFreqHz());
+      if (!Number.isFinite(ps) || Math.abs(ps) > 50000) return;
       einp.classList.remove('input-invalid');
-      onUpdateInspectPortExt(k, pIdx, ev.value, false);
+      onUpdateInspectPortExt(k, 'patch', makePatch(comp, ps), false);
     });
     const commitExt = () => {
       if (!onUpdateInspectPortExt) return;
       const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+      if (!comp) return;
       const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
+      const mode = comp.portExtMode || 'ps';
+      const er = comp.portExtEr || 1;
+      const f0Hz = getFreqHz();
+      const uLbl = mode === 'deg' ? '°@f₀' : mode;
+      const maxAbs = Math.max(50000, Math.abs(portExtPsToDisplay(50000, mode, er, f0Hz)));
       evalFieldExpr(einp, {
-        label: `Port ${pIdx} Extension (ps)`,
-        min: -50000,
-        max: 50000,
+        label: `Port ${pIdx} Extension (${uLbl})`,
+        min: -maxAbs,
+        max: maxAbs,
         allowEmpty: true,
         emptyVal: 0,
-        getPrev: () => (comp && Number(comp[pKey]) ? Number(comp[pKey]) : ''),
-        format: v => (Number(v) ? String(Number(Number(v).toPrecision(7))) : ''),
+        getPrev: () => fmtPortExtDisp(comp[pKey], mode, er, f0Hz),
+        format: v => (Number(v) ? String(Number(Number(v).toPrecision(6))) : ''),
         showToastFn: onShowToast,
-        onValid: (v) => onUpdateInspectPortExt(k, pIdx, Number(v) || 0, true)
+        onValid: (v) => {
+          const ps = Math.max(-50000, Math.min(50000, portExtDisplayToPs(Number(v) || 0, mode, er, f0Hz)));
+          onUpdateInspectPortExt(k, 'patch', makePatch(comp, ps), true);
+        }
       });
     };
     einp.addEventListener('keydown', (e) => {
@@ -2148,6 +2301,58 @@ export function renderInspectGrid(callbacks) {
     einp.addEventListener('change', () => {
       if (skipExt) { skipExt = false; return; }
       commitExt();
+    });
+  });
+
+  gridEl.querySelectorAll('[data-iext-mode]').forEach(sel => {
+    const k = sel.dataset.ikey;
+    sel.addEventListener('click', (e) => e.stopPropagation());
+    sel.addEventListener('pointerdown', (e) => e.stopPropagation());
+    sel.addEventListener('change', () => {
+      if (!onUpdateInspectPortExt) return;
+      const nextMode = ['ps', 'mm', 'deg'].includes(sel.value) ? sel.value : 'ps';
+      onUpdateInspectPortExt(k, 'patch', { portExtMode: nextMode }, true);
+    });
+  });
+
+  gridEl.querySelectorAll('[data-iext-link]').forEach(chk => {
+    const k = chk.dataset.ikey;
+    chk.addEventListener('click', (e) => e.stopPropagation());
+    chk.addEventListener('pointerdown', (e) => e.stopPropagation());
+    chk.addEventListener('change', () => {
+      if (!onUpdateInspectPortExt) return;
+      const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+      if (!comp) return;
+      const patch = { portExtLinked: chk.checked };
+      if (chk.checked) {
+        patch.portExt2Ps = Number(comp.portExt1Ps) || 0;
+        patch.portExtLoss2 = Number(comp.portExtLoss1) || 0;
+      }
+      onUpdateInspectPortExt(k, 'patch', patch, true);
+    });
+  });
+
+  gridEl.querySelectorAll('[data-iext-opt]').forEach(oinp => {
+    const k = oinp.dataset.ikey;
+    const optKey = oinp.dataset.iextOpt;
+    oinp.addEventListener('click', (e) => e.stopPropagation());
+    oinp.addEventListener('pointerdown', (e) => e.stopPropagation());
+    oinp.addEventListener('change', () => {
+      if (!onUpdateInspectPortExt) return;
+      const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+      if (!comp) return;
+      const raw = oinp.value.trim();
+      const ev = raw ? evalMathExpr(raw) : { ok: true, value: optKey === 'er' ? 1 : 0 };
+      if (!ev.ok) { onUpdateInspectPortExt(k, 'patch', {}, true); return; }
+      const patch = {};
+      if (optKey === 'er') patch.portExtEr = Math.max(1, Math.min(100, ev.value));
+      else if (optKey === 'loss1') {
+        patch.portExtLoss1 = Math.max(-40, Math.min(40, ev.value));
+        if (comp.portExtLinked && comp.tsData && comp.tsData.ports === 2) patch.portExtLoss2 = patch.portExtLoss1;
+      } else if (optKey === 'loss2') {
+        patch.portExtLoss2 = Math.max(-40, Math.min(40, ev.value));
+      }
+      onUpdateInspectPortExt(k, 'patch', patch, true);
     });
   });
 
@@ -2165,9 +2370,35 @@ export function renderInspectGrid(callbacks) {
       else if (act === 'export-ts' && onExportTS) onExportTS(k);
       else if (act === 'ports' && onOpenInspectPorts) onOpenInspectPorts(k);
       else if (act === 'ext-reset' && onUpdateInspectPortExt) {
-        onUpdateInspectPortExt(k, 1, 0, false);
-        onUpdateInspectPortExt(k, 2, 0, true);
-        if (onShowToast) onShowToast(`Slot ${k}: Port extensions reset to 0 ps`);
+        onUpdateInspectPortExt(k, 'patch', { portExt1Ps: 0, portExt2Ps: 0, portExtLoss1: 0, portExtLoss2: 0 }, true);
+        if (onShowToast) onShowToast(`Slot ${k}: Port extensions & loss reset`);
+      } else if (act === 'ext-neg' && onUpdateInspectPortExt) {
+        const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+        if (comp) {
+          onUpdateInspectPortExt(k, 'patch', {
+            portExt1Ps: -(Number(comp.portExt1Ps) || 0),
+            portExt2Ps: -(Number(comp.portExt2Ps) || 0)
+          }, true);
+        }
+      } else if (act === 'ext-more' && onUpdateInspectPortExt) {
+        const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+        if (comp) onUpdateInspectPortExt(k, 'patch', { portExtOpen: !comp.portExtOpen }, true);
+      } else if (act === 'ext-auto' && onUpdateInspectPortExt) {
+        const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+        if (comp && comp.tsData) {
+          const p1 = estimateAutoPortExtPs(comp.tsData, comp.flipped ? 2 : 1);
+          const p2 = comp.tsData.ports === 2 ? estimateAutoPortExtPs(comp.tsData, comp.flipped ? 1 : 2) : null;
+          if (p1 === null) {
+            if (onShowToast) onShowToast('Auto-delay needs ≥2 valid reflection points');
+          } else {
+            const patch = { portExt1Ps: p1 };
+            if (comp.tsData.ports === 2) {
+              patch.portExt2Ps = comp.portExtLinked ? p1 : (p2 !== null ? p2 : p1);
+            }
+            onUpdateInspectPortExt(k, 'patch', patch, true);
+            if (onShowToast) onShowToast(`Slot ${k} Auto delay: P1 ${p1} ps${comp.tsData.ports === 2 ? `, P2 ${patch.portExt2Ps} ps` : ''}`);
+          }
+        }
       }
     });
   });

@@ -3220,6 +3220,50 @@ body.vp-desktop .inspect-grid {
   background: rgba(92, 150, 216, 0.25); color: var(--txt); border: 1px solid rgba(92, 150, 216, 0.55);
 }
 .slot-zoom-pill.hidden { display: none; }
+.slot-expand-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(130, 144, 164, 0.38);
+  background: rgba(38, 44, 53, 0.84);
+  color: var(--txt2);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+.slot-expand-btn:hover {
+  border-color: var(--orange);
+  background: rgba(62, 71, 86, 0.96);
+  color: var(--txt);
+}
+.slot-expand-btn.active {
+  border-color: rgba(111, 168, 232, 0.72);
+  background: rgba(92, 150, 216, 0.24);
+  color: var(--txt);
+}
+.slot-expand-btn.hidden { display: none; }
+body.theme-light .slot-expand-btn {
+  background: rgba(198, 200, 204, 0.92);
+  border-color: var(--border);
+  color: var(--txt);
+}
+body.theme-light .slot-expand-btn.active {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(37, 99, 235, 0.55);
+}
+#viz-container.slot-expanded {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+#viz-container.slot-expanded .plot-slot {
+  grid-column: 1 / -1 !important;
+  grid-row: 1 / -1 !important;
+}
 .slot-table-host { overflow: auto; width: 100%; height: 100%; background: var(--panel); }
 .slot-table { border-collapse: collapse; width: 100%; font-size: 11px; font-family: var(--font-mono); color: var(--txt); }
 .slot-table th {
@@ -5313,20 +5357,33 @@ body.theme-light #btn-smith-guide.active {
   background: rgba(29, 78, 149, 0.16);
   color: #1d4e95;
 }
-.ts-ext-row {
+.ts-ext-wrap {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 4px;
   padding: 4px 6px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.02);
 }
-body.theme-light .ts-ext-row {
+body.theme-light .ts-ext-wrap {
   background: rgba(0, 0, 0, 0.03);
 }
-.inspect-ext-row {
+.ts-ext-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ts-ext-more {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(130, 144, 164, 0.25);
+}
+.inspect-ext-wrap {
   margin: 0 0 6px;
   padding: 3px 6px;
 }
@@ -5337,16 +5394,52 @@ body.theme-light .ts-ext-row {
 }
 .ts-ext-inp,
 .inspect-ext-inp {
-  width: 56px;
+  width: 52px;
   height: 22px;
-  padding: 0 5px;
+  padding: 0 4px;
   font-size: 11px;
   text-align: right;
 }
-.ts-ext-reset {
+.ts-ext-inp-sm {
+  width: 42px;
+  height: 21px;
+  padding: 0 4px;
+  font-size: 10.5px;
+  text-align: right;
+}
+.ts-ext-inp:disabled,
+.inspect-ext-inp:disabled {
+  opacity: 0.55;
+}
+.ts-ext-unit {
+  height: 22px;
+  font-size: 10.5px;
+  padding: 0 3px;
+}
+.ts-ext-actions {
   margin-left: auto;
-  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ts-ext-btn,
+.ts-ext-reset {
+  padding: 0 5px;
   height: 20px;
+  font-size: 10.5px;
+}
+.ts-ext-btn.active {
+  border-color: var(--blue);
+  background: rgba(92, 150, 216, 0.22);
+  color: var(--txt);
+}
+.ts-ext-link-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  color: var(--txt2);
+  cursor: pointer;
 }
 .proj-btn-stack {
   display: flex;
@@ -5586,8 +5679,15 @@ body.theme-light button.inspect-dot {
 
 /* Subtle resize handle snap-to-default feedback */
 .resize-snapped {
+  background: rgba(79, 196, 173, 0.14) !important;
+  box-shadow: none !important;
+}
+.resize-snapped #splitter-pill,
+.resize-snapped .mini-resizer-pill,
+.resize-snapped .plot-resizer-pill {
   background: var(--teal) !important;
-  box-shadow: 0 0 6px rgba(79, 196, 173, 0.72) !important;
+  opacity: 0.78 !important;
+  box-shadow: 0 0 3px rgba(79, 196, 173, 0.32) !important;
 }
 
   </style>
@@ -5761,6 +5861,7 @@ body.theme-light button.inspect-dot {
               <button class="slot-cfg-btn" data-open-pane="0" title="Configure Plot 1 (Type, Grid, Parameter, Circuit)"><span id="slot-title-0">Smith Z · S₁₁</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-0" class="mono slot-span"></span>
               <button id="slot-zoom-0" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="0" title="Reset Plot 1 Zoom to 1×">1×</button>
+              <button id="slot-expand-0" type="button" class="slot-expand-btn hidden" data-expand-slot="0" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-0" class="rf-canvas" data-slot="0"></canvas>
             <div id="plot-table-0" class="slot-table-host hidden"></div>
@@ -5774,6 +5875,7 @@ body.theme-light button.inspect-dot {
               <button class="slot-cfg-btn" data-open-pane="1" title="Configure Plot 2"><span id="slot-title-1">Smith Z · S₂₂</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-1" class="mono slot-span"></span>
               <button id="slot-zoom-1" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="1" title="Reset Plot 2 Zoom to 1×">1×</button>
+              <button id="slot-expand-1" type="button" class="slot-expand-btn hidden" data-expand-slot="1" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-1" class="rf-canvas" data-slot="1"></canvas>
             <div id="plot-table-1" class="slot-table-host hidden"></div>
@@ -5787,6 +5889,7 @@ body.theme-light button.inspect-dot {
               <button class="slot-cfg-btn" data-open-pane="2" title="Configure Plot 3"><span id="slot-title-2">|S₁₁| (dB)</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-2" class="mono slot-span"></span>
               <button id="slot-zoom-2" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="2" title="Reset Plot 3 Zoom to 1×">1×</button>
+              <button id="slot-expand-2" type="button" class="slot-expand-btn hidden" data-expand-slot="2" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-2" class="rf-canvas" data-slot="2"></canvas>
             <div id="plot-table-2" class="slot-table-host hidden"></div>
@@ -5800,6 +5903,7 @@ body.theme-light button.inspect-dot {
               <button class="slot-cfg-btn" data-open-pane="3" title="Configure Plot 4"><span id="slot-title-3">|S₂₁| (dB)</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-3" class="mono slot-span"></span>
               <button id="slot-zoom-3" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="3" title="Reset Plot 4 Zoom to 1×">1×</button>
+              <button id="slot-expand-3" type="button" class="slot-expand-btn hidden" data-expand-slot="3" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-3" class="rf-canvas" data-slot="3"></canvas>
             <div id="plot-table-3" class="slot-table-host hidden"></div>
@@ -5812,6 +5916,7 @@ body.theme-light button.inspect-dot {
               <button class="slot-cfg-btn" data-open-pane="4" title="Configure Plot 5"><span id="slot-title-4">Plot 5</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-4" class="mono slot-span"></span>
               <button id="slot-zoom-4" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="4" title="Reset Plot 5 Zoom to 1×">1×</button>
+              <button id="slot-expand-4" type="button" class="slot-expand-btn hidden" data-expand-slot="4" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-4" class="rf-canvas" data-slot="4"></canvas>
             <div id="plot-table-4" class="slot-table-host hidden"></div>
@@ -5824,6 +5929,7 @@ body.theme-light button.inspect-dot {
               <button class="slot-cfg-btn" data-open-pane="5" title="Configure Plot 6"><span id="slot-title-5">Plot 6</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-5" class="mono slot-span"></span>
               <button id="slot-zoom-5" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="5" title="Reset Plot 6 Zoom to 1×">1×</button>
+              <button id="slot-expand-5" type="button" class="slot-expand-btn hidden" data-expand-slot="5" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-5" class="rf-canvas" data-slot="5"></canvas>
             <div id="plot-table-5" class="slot-table-host hidden"></div>
@@ -6519,12 +6625,17 @@ body.theme-light button.inspect-dot {
             <div class="target-row">
               <label class="chk-lbl">
                 <input id="chk-target-lzones" type="checkbox" class="chk-teal" />
-                <span>Smith L-Match Zones (r = 1 / g = 1)</span>
+                <span>Smith Match Zones</span>
               </label>
+              <select id="sel-target-lzone-mode" class="rf-select sel-sm" title="Smith matching zone overlay style">
+                <option value="yinyang">Yin-Yang (L / C)</option>
+                <option value="rg">r=1 / g=1</option>
+                <option value="both">4-Zone Map</option>
+              </select>
             </div>
             <div class="regions-box">
               <div class="bands-hdr">
-                <span class="field-lbl">Rect Plot Masks (Shaded Areas)</span>
+                <span class="field-lbl">Plot Masks (Target / Keep-out)</span>
                 <div class="inline-grp" style="gap:4px;">
                   <button id="btn-add-region-target" type="button" class="btn btn-xs">+ Target Area</button>
                   <button id="btn-add-region-forbid" type="button" class="btn btn-xs">+ Forbidden Area</button>
@@ -7567,7 +7678,8 @@ function getSourceZ(state, fHz = null, interpTSFn = null) {
   if (state && state.sourceMode === 's1p' && state.sourceS1P && state.sourceS1P.tsData && interpTSFn) {
     const ts = state.sourceS1P.tsData;
     const f = Number.isFinite(fHz) ? fHz : Math.max(1e-3, (state.f0Val || 1) * (state.f0Unit || 1e9));
-    const p = evalTouchstonePt(state.sourceS1P, f, interpTSFn);
+    const f0 = Math.max(1e-3, (state.f0Val || 1) * (state.f0Unit || 1e9));
+    const p = evalTouchstonePt(state.sourceS1P, f, interpTSFn, f0);
     if (p && p.s11) {
       const z = gToZ(p.s11, ts.rRef || state.Z0 || 50);
       return { re: Math.max(0, z.re), im: z.im };
@@ -7852,7 +7964,86 @@ function rotPhaseRad(z, rad) {
   const sn = Math.sin(rad);
   return { re: z.re * cs - z.im * sn, im: z.re * sn + z.im * cs };
 }
-function evalTouchstonePt(c, fHz, interpTSFn) {
+
+const C0_MM_PER_PS = 0.299792458; // speed of light in vacuum (mm/ps)
+function portExtPsToDisplay(ps, mode = 'ps', er = 1, f0Hz = 1e9) {
+  const t = Number(ps) || 0;
+  if (mode === 'mm') {
+    const sqEr = Math.sqrt(Math.max(1, Number(er) || 1));
+    return (t * C0_MM_PER_PS) / sqEr;
+  }
+  if (mode === 'deg') {
+    const f = Math.max(1, Number(f0Hz) || 1e9);
+    return t * 1e-12 * f * 360;
+  }
+  return t;
+}
+function portExtDisplayToPs(val, mode = 'ps', er = 1, f0Hz = 1e9) {
+  const v = Number(val) || 0;
+  if (mode === 'mm') {
+    const sqEr = Math.sqrt(Math.max(1, Number(er) || 1));
+    return (v * sqEr) / C0_MM_PER_PS;
+  }
+  if (mode === 'deg') {
+    const f = Math.max(1, Number(f0Hz) || 1e9);
+    return (v / (360 * f)) * 1e12;
+  }
+  return v;
+}
+function evalPortExtLossLin(lossDbAtF0, fHz, f0Hz = 1e9) {
+  const l0 = Number(lossDbAtF0) || 0;
+  if (l0 === 0) return 1;
+  const fRef = Math.max(1, Number(f0Hz) || 1e9);
+  const f = Math.max(0, Number(fHz) || 0);
+  const alphaDb = Math.max(-40, Math.min(40, l0 * Math.sqrt(f / fRef)));
+  return Math.pow(10, alphaDb / 20);
+}
+function estimateAutoPortExtPs(tsData, portIdx = 1) {
+  if (!tsData || !Array.isArray(tsData.data) || tsData.data.length < 2) return null;
+  const useS22 = portIdx === 2 && tsData.ports === 2;
+  const pts = [];
+  for (const row of tsData.data) {
+    if (!row || !Number.isFinite(row.f)) continue;
+    const z = useS22 ? row.s22 : row.s11;
+    if (!z || !Number.isFinite(z.re) || !Number.isFinite(z.im)) continue;
+    if (Math.hypot(z.re, z.im) < 1e-3) continue;
+    pts.push({ f: row.f, ph: Math.atan2(z.im, z.re) });
+  }
+  if (pts.length < 2) return null;
+  pts.sort((a, b) => a.f - b.f);
+  // Unwrap phase across frequency
+  const uPh = [pts[0].ph];
+  for (let i = 1; i < pts.length; i++) {
+    let d = pts[i].ph - pts[i - 1].ph;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    uPh.push(uPh[i - 1] + d);
+  }
+  let sumF = 0, sumP = 0;
+  for (let i = 0; i < pts.length; i++) {
+    sumF += pts[i].f;
+    sumP += uPh[i];
+  }
+  const meanF = sumF / pts.length;
+  const meanP = sumP / pts.length;
+  let num = 0, den = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const df = pts[i].f - meanF;
+    num += df * (uPh[i] - meanP);
+    den += df * df;
+  }
+  if (den <= 0) return null;
+  const slope = num / den; // rad / Hz
+  const tauPs = -(slope / (4 * Math.PI)) * 1e12;
+  if (!Number.isFinite(tauPs)) return null;
+  return Math.max(-50000, Math.min(50000, Math.round(tauPs * 100) / 100));
+}
+
+function scaleComplex(z, k) {
+  if (!z || Math.abs(k - 1) < 1e-12) return z;
+  return { re: z.re * k, im: z.im * k };
+}
+function evalTouchstonePt(c, fHz, interpTSFn, f0Hz = 1e9) {
   if (!c || !c.tsData || !interpTSFn) return null;
   const raw = interpTSFn(c.tsData, fHz);
   if (!raw) return null;
@@ -7860,21 +8051,27 @@ function evalTouchstonePt(c, fHz, interpTSFn) {
     ? { s11: raw.s22, s22: raw.s11, s21: raw.s12, s12: raw.s21 }
     : raw;
   // Port extension / de-embedding: +ps moves reference plane inward toward DUT (removes fixture delay)
+  // Optional loss compensation: +dB @ f0 removes skin-effect fixture loss α(f) = L0·√(f/f0)
   const ext1Ps = Number(c.portExt1Ps) || 0;
   const ext2Ps = Number(c.portExt2Ps) || 0;
-  if (ext1Ps !== 0 || (c.tsData.ports === 2 && ext2Ps !== 0)) {
+  const loss1Db = Number(c.portExtLoss1) || 0;
+  const loss2Db = Number(c.portExtLoss2) || 0;
+  const hasAny = ext1Ps !== 0 || loss1Db !== 0 || (c.tsData.ports === 2 && (ext2Ps !== 0 || loss2Db !== 0));
+  if (hasAny) {
     const t1 = ext1Ps * 1e-12;
     const t2 = ext2Ps * 1e-12;
     const w = 2 * Math.PI * fHz;
+    const k1 = evalPortExtLossLin(loss1Db, fHz, f0Hz);
+    const k2 = evalPortExtLossLin(loss2Db, fHz, f0Hz);
     if (c.tsData.ports === 1) {
-      pt = { f: fHz, s11: rotPhaseRad(pt.s11, w * 2 * t1) };
+      pt = { f: fHz, s11: scaleComplex(rotPhaseRad(pt.s11, w * 2 * t1), k1 * k1) };
     } else {
       pt = {
         f: fHz,
-        s11: rotPhaseRad(pt.s11, w * 2 * t1),
-        s22: rotPhaseRad(pt.s22, w * 2 * t2),
-        s21: rotPhaseRad(pt.s21, w * (t1 + t2)),
-        s12: rotPhaseRad(pt.s12, w * (t1 + t2))
+        s11: scaleComplex(rotPhaseRad(pt.s11, w * 2 * t1), k1 * k1),
+        s22: scaleComplex(rotPhaseRad(pt.s22, w * 2 * t2), k2 * k2),
+        s21: scaleComplex(rotPhaseRad(pt.s21, w * (t1 + t2)), k1 * k2),
+        s12: scaleComplex(rotPhaseRad(pt.s12, w * (t1 + t2)), k1 * k2)
       };
     }
   }
@@ -8031,7 +8228,7 @@ function compABCD(c, fHz, f0Hz, interpTSFn, Z0 = 50) {
     return s2pToABCD(evalRfBlockS2P(c, fHz, f0Hz, Z0), Z0);
   }
   if (c.type === 'touchstone' && c.tsData && interpTSFn) {
-    const pt = evalTouchstonePt(c, fHz, interpTSFn);
+    const pt = evalTouchstonePt(c, fHz, interpTSFn, f0Hz);
     if (!pt) return M.eye();
     if (c.tsData.ports === 1) {
       const Z1 = gToZ(pt.s11, c.tsData.rRef || Z0);
@@ -8044,7 +8241,8 @@ function compABCD(c, fHz, f0Hz, interpTSFn, Z0 = 50) {
 function getLoadZ(state, fHz, interpTSFn = null) {
   if (state.loadMode === 's1p' && state.loadS1P && state.loadS1P.tsData && interpTSFn) {
     const ts = state.loadS1P.tsData;
-    const p = evalTouchstonePt(state.loadS1P, fHz, interpTSFn);
+    const f0 = Math.max(1e-3, (state.f0Val || 1) * (state.f0Unit || 1e9));
+    const p = evalTouchstonePt(state.loadS1P, fHz, interpTSFn, f0);
     if (p && p.s11) return gToZ(p.s11, ts.rRef || state.Z0 || 50);
   }
   return state.ZL;
@@ -8078,7 +8276,8 @@ function resolveEffectiveCascade(comps, state, fHz, interpTSFn = null) {
   const loadComp = enabled[lastLoadIdx];
   let effZL = getLoadZ(state, fHz, interpTSFn);
   if (interpTSFn && loadComp.tsData) {
-    const pt = evalTouchstonePt(loadComp, fHz, interpTSFn);
+    const f0 = Math.max(1e-3, (state.f0Val || 1) * (state.f0Unit || 1e9));
+    const pt = evalTouchstonePt(loadComp, fHz, interpTSFn, f0);
     if (pt && pt.s11) effZL = gToZ(pt.s11, loadComp.tsData.rRef || state.Z0 || 50);
   }
   return { activeStages: enabled.slice(lastLoadIdx + 1), effZL, hasInlineLoad: true };
@@ -8093,14 +8292,14 @@ function evalStep(c, g0, fHz, f0Hz, Z0, steps = 72, interpTSFn = null) {
   const isTsLoad = c.type === 'touchstone' && c.tsData && c.tsData.ports === 1 && c.s1pMode === 'load';
   let gLoadEnd = g0;
   if (isTsLoad && interpTSFn) {
-    const pt = evalTouchstonePt(c, fHz, interpTSFn);
+    const pt = evalTouchstonePt(c, fHz, interpTSFn, f0Hz);
     if (pt && pt.s11) gLoadEnd = zToG(gToZ(pt.s11, c.tsData.rRef || Z0), Z0);
   }
   const isTs2P = c.type === 'touchstone' && c.tsData && c.tsData.ports === 2 && interpTSFn;
   const isAmp2P = isRfBlock2P(c.type);
   let gTs2PEnd = g0;
   if (isTs2P || isAmp2P) {
-    const pt = isAmp2P ? evalRfBlockS2P(c, fHz, f0Hz, Z0) : evalTouchstonePt(c, fHz, interpTSFn);
+    const pt = isAmp2P ? evalRfBlockS2P(c, fHz, f0Hz, Z0) : evalTouchstonePt(c, fHz, interpTSFn, f0Hz);
     if (pt) {
       // Exact Pozar Eq. (4.41a) 2-port S-parameter input reflection (works even when unilateral S12=0 or isolated S21=0!)
       const rRef = isAmp2P ? Z0 : (c.tsData.rRef || Z0);
@@ -8273,7 +8472,7 @@ function compS2P(c, fHz, f0Hz, interpTSFn, Z0 = 50) {
     return { s11: pt.s11, s21: pt.s21, s12: pt.s12, s22: pt.s22 };
   }
   if (c.type === 'touchstone' && c.tsData && c.tsData.ports === 2 && interpTSFn) {
-    const pt = evalTouchstonePt(c, fHz, interpTSFn);
+    const pt = evalTouchstonePt(c, fHz, interpTSFn, f0Hz);
     if (!pt) return { s11: C.c(0), s21: C.c(1), s12: C.c(1), s22: C.c(0) };
     const rRef = c.tsData.rRef || Z0;
     if (Math.abs(rRef - Z0) < 1e-9) return pt;
@@ -8810,7 +9009,7 @@ function tolStateSig(comps, st) {
     if (c.type === 'subgroup') {
       return `G:${c.mount}:${c.groupType}:${(c.elements || []).map(e => e.enabled === false ? '0' : `${e.kind}:${e.val}:${e.unit}:${e.tolVal || 0}:${e.tolMode || 'pct'}:${e.q || 0}:${e.esr || 0}:${e.srf || 0}:${e.esl || 0}:${e.lp || 0}:${e.cp || 0}`).join(',')}`;
     }
-    if (c.type === 'touchstone') return `TS:${c.fileName || ''}:${c.flipped ? 1 : 0}:${c.s1pMode || ''}:${c.portExt1Ps || 0}:${c.portExt2Ps || 0}`;
+    if (c.type === 'touchstone') return `TS:${c.fileName || ''}:${c.flipped ? 1 : 0}:${c.s1pMode || ''}:${c.portExt1Ps || 0}:${c.portExt2Ps || 0}:${c.portExtLoss1 || 0}:${c.portExtLoss2 || 0}`;
     return `${c.type}:${c.val}:${c.unit || 1}:${c.physLen || 0}:${c.physUnit || ''}:${c.ztl || 50}:${c.lenMode || ''}:${c.lenUnit || ''}:${c.erEff || 2.1}:${c.tolVal || 0}:${c.tolMode || 'pct'}:${c.q || 0}:${c.esr || 0}:${c.srf || 0}:${c.esl || 0}:${c.lp || 0}:${c.cp || 0}:${c.loss || 0}`;
   }).join('|');
   const f0 = Math.max(1e-3, (st.f0Val || 1) * (st.f0Unit || 1e9));
@@ -10605,7 +10804,7 @@ function createWorkspaceSnapshot(ws = 'lab') {
     loadS1P: null,
     circuitPorts: { A: defaultCircuitPort(50) },
     portCfg: defaultPortCfg(),
-    targets: { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, regions: [] },
+    targets: { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, lMatchZoneMode: 'yinyang', regions: [] },
     sweepEnabled: isInsp || isGen,
     compareMode: false,
     showBothCompare: true,
@@ -11580,6 +11779,12 @@ function createComp(type, fixedId = null) {
         flipped: false,
         portExt1Ps: 0,
         portExt2Ps: 0,
+        portExtMode: 'ps',
+        portExtEr: 1,
+        portExtLoss1: 0,
+        portExtLoss2: 0,
+        portExtLinked: false,
+        portExtOpen: false,
         pasteOpen: false
       };
     case 'subgroup':
@@ -11827,6 +12032,13 @@ function normalizeStage(c) {
     if (c.tsData && Array.isArray(c.tsData.data) && c.tsData.data.length) ensureTouchstoneStepMeta(c.tsData);
     c.portExt1Ps = Number.isFinite(Number(c.portExt1Ps)) ? Number(c.portExt1Ps) : 0;
     c.portExt2Ps = Number.isFinite(Number(c.portExt2Ps)) ? Number(c.portExt2Ps) : 0;
+    c.portExtMode = ['ps', 'mm', 'deg'].includes(c.portExtMode) ? c.portExtMode : 'ps';
+    const erN = Number(c.portExtEr);
+    c.portExtEr = (Number.isFinite(erN) && erN > 0) ? Math.max(1, Math.min(100, erN)) : 1;
+    c.portExtLoss1 = Number.isFinite(Number(c.portExtLoss1)) ? Math.max(-40, Math.min(40, Number(c.portExtLoss1))) : 0;
+    c.portExtLoss2 = Number.isFinite(Number(c.portExtLoss2)) ? Math.max(-40, Math.min(40, Number(c.portExtLoss2))) : 0;
+    c.portExtLinked = Boolean(c.portExtLinked);
+    c.portExtOpen = Boolean(c.portExtOpen);
   }
   if (c.tolVal === undefined) c.tolVal = 0;
   if (c.tolMode !== 'abs' && c.tolMode !== 'pct') c.tolMode = 'pct';
@@ -11992,7 +12204,7 @@ function normalizeWorkspace(raw, ws = 'lab') {
   out.loadS1P = actP.loadS1P ? JSON.parse(JSON.stringify(actP.loadS1P)) : null;
 
   if (!out.targets || typeof out.targets !== 'object') {
-    out.targets = { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, regions: [] };
+    out.targets = { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, lMatchZoneMode: 'yinyang', regions: [] };
   } else {
     const rawRegs = Array.isArray(out.targets.regions) ? out.targets.regions : [];
     const cleanRegs = rawRegs.filter(r => r && typeof r === 'object').map((r, i) => ({
@@ -12018,6 +12230,7 @@ function normalizeWorkspace(raw, ws = 'lab') {
       refRe: Number.isFinite(Number(out.targets.refRe)) ? Number(out.targets.refRe) : 50,
       refIm: Number.isFinite(Number(out.targets.refIm)) ? Number(out.targets.refIm) : 0,
       lMatchZones: Boolean(out.targets.lMatchZones),
+      lMatchZoneMode: ['yinyang', 'rg', 'both'].includes(out.targets.lMatchZoneMode) ? out.targets.lMatchZoneMode : 'yinyang',
       regions: cleanRegs
     };
   }
@@ -12925,7 +13138,7 @@ function resetDataOnly() {
     wsObj.sourceS1P = null;
     wsObj.circuitPorts = { A: defaultCircuitPort(50) };
     wsObj.portCfg = defaultPortCfg();
-    wsObj.targets = { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, regions: [] };
+    wsObj.targets = { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, lMatchZoneMode: 'yinyang', regions: [] };
     wsObj.compareMode = false;
     wsObj.activeCircuit = 'A';
     wsObj.circuitOrder = ['A'];
@@ -17613,12 +17826,41 @@ function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'dark', sl
   ctx.fillStyle = pal.surface;
   ctx.fill();
 
+  // Safe polyline arc/circle helpers to prevent iPadOS WebKit/CoreGraphics large-radius ctx.arc glitches
+  const traceArcPts = (acx, acy, ar, aStart, aEnd, moveFirst = true) => {
+    const da = aEnd - aStart;
+    const steps = Math.max(24, Math.min(96, Math.ceil((Math.abs(da) * ar) / 4)));
+    for (let i = 0; i <= steps; i++) {
+      const ang = aStart + (da * i) / steps;
+      const px = acx + Math.cos(ang) * ar;
+      const py = acy + Math.sin(ang) * ar;
+      if (i === 0 && moveFirst) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+  };
+
+  const traceSafeCircle = (ccx, ccy, rr, ccw = false) => {
+    if (rr <= 0) return;
+    if (rr <= 220) {
+      ctx.arc(ccx, ccy, rr, 0, Math.PI * 2, ccw);
+      return;
+    }
+    const steps = Math.max(48, Math.min(160, Math.ceil((2 * Math.PI * rr) / 6)));
+    for (let i = 0; i <= steps; i++) {
+      const ang = (ccw ? -1 : 1) * (Math.PI * 2 * i) / steps;
+      const px = ccx + Math.cos(ang) * rr;
+      const py = ccy + Math.sin(ang) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+
   // Grid helper for Smith Z / Y (Normal vs Fine ALWAYS differs visibly at EVERY zoom level)
   const drawG = (isY) => {
     const sign = isY ? -1 : 1;
     const rMain = [0.2, 0.5, 1, 2, 5];
     const xMain = [0.2, 0.5, 1, 2, 5];
-    const rMed = [0.1, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9, 1.1, 1.25, 1.4, 1.67, 2.5, 3.3, 4, 10];
     const rFineMid = [0.1, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9, 1.1, 1.25, 1.4, 1.67, 2.5, 3.3, 4, 10];
     const rFineUltra = [
       0.05, 0.1, 0.15, 0.25, 0.3, 0.35, 0.4, 0.45, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95,
@@ -17632,63 +17874,50 @@ function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'dark', sl
     const cMaj = isY ? pal.yMaj : pal.zMaj;
     const cLbl = isY ? pal.yLbl : pal.zLbl;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, sR, 0, Math.PI * 2);
-    ctx.clip();
-
-    // Draw exact reactance/susceptance arc segment bounded to the unit circle (fixes iPad Firefox/WebKit huge-radius ctx.arc glitches)
-    const strokeReactArc = (v, strokeCol, lw) => {
-      const ar = (1 / Math.abs(v)) * sR;
-      const ax = cx + sign * sR;
-      const ay = cy - sign * (1 / v) * sR;
+    // Constant-r/g circles are mathematically 100% inside the unit circle — draw as polylines with no ctx.clip()/ctx.arc()
+    const strokeResCircle = (rcx, rcy, rr, strokeCol, lw) => {
+      const steps = Math.max(40, Math.min(128, Math.ceil((2 * Math.PI * rr) / 5)));
       ctx.beginPath();
-      if (ar <= 1400) {
-        ctx.arc(ax, ay, ar, 0, Math.PI * 2);
-      } else {
-        const g1x = sign, g1y = 0;
-        const denom = v * v + 1;
-        const g2x = sign * (v * v - 1) / denom;
-        const g2y = sign * (2 * v) / denom;
-        const p1x = cx + g1x * sR, p1y = cy - g1y * sR;
-        const p2x = cx + g2x * sR, p2y = cy - g2y * sR;
-        const a1 = Math.atan2(p1y - ay, p1x - ax);
-        let a2 = Math.atan2(p2y - ay, p2x - ax);
-        let da = a2 - a1;
-        while (da > Math.PI) da -= Math.PI * 2;
-        while (da < -Math.PI) da += Math.PI * 2;
-        const steps = 28;
-        for (let i = 0; i <= steps; i++) {
-          const ang = a1 + (da * i) / steps;
-          const px = ax + Math.cos(ang) * ar;
-          const py = ay + Math.sin(ang) * ar;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
+      for (let i = 0; i <= steps; i++) {
+        const ang = (Math.PI * 2 * i) / steps;
+        const px = rcx + Math.cos(ang) * rr;
+        const py = rcy + Math.sin(ang) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
+      ctx.closePath();
       ctx.strokeStyle = strokeCol;
       ctx.lineWidth = lw;
       ctx.stroke();
     };
 
+    // Exact bounded reactance/susceptance arc segment inside the unit circle (no ctx.clip()/ctx.arc())
+    const strokeReactArc = (v, strokeCol, lw) => {
+      const ar = (1 / Math.abs(v)) * sR;
+      const ax = cx + sign * sR;
+      const ay = cy - sign * (1 / v) * sR;
+      const p1x = cx + sign * sR;
+      const p1y = cy;
+      const a1 = Math.atan2(p1y - ay, p1x - ax);
+      const da = (v > 0 ? 1 : -1) * 2 * Math.atan(Math.abs(v));
+      ctx.beginPath();
+      traceArcPts(ax, ay, ar, a1, a1 + da, true);
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+    };
+
+    ctx.save();
     if (showFineCurves) {
       for (const r of fineList) {
-        ctx.beginPath();
-        ctx.arc(cx + sign * (r / (r + 1)) * sR, cy, (1 / (r + 1)) * sR, 0, Math.PI * 2);
-        ctx.strokeStyle = cFine;
-        ctx.lineWidth = 0.75;
-        ctx.stroke();
+        strokeResCircle(cx + sign * (r / (r + 1)) * sR, cy, (1 / (r + 1)) * sR, cFine, 0.75);
       }
       for (const x of fineList) {
         for (const sg of [1, -1]) strokeReactArc(sg * x, cFine, 0.75);
       }
     }
     for (const r of rMain) {
-      ctx.beginPath();
-      ctx.arc(cx + sign * (r / (r + 1)) * sR, cy, (1 / (r + 1)) * sR, 0, Math.PI * 2);
-      ctx.strokeStyle = r === 1 ? cMaj : cMin;
-      ctx.lineWidth = r === 1 ? 1.25 : 0.85;
-      ctx.stroke();
+      strokeResCircle(cx + sign * (r / (r + 1)) * sR, cy, (1 / (r + 1)) * sR, r === 1 ? cMaj : cMin, r === 1 ? 1.25 : 0.85);
     }
     for (const x of xMain) {
       for (const sg of [1, -1]) strokeReactArc(sg * x, x === 1 ? cMaj : cMin, x === 1 ? 1.15 : 0.8);
@@ -17905,7 +18134,7 @@ function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'dark', sl
     ctx.setLineDash([5, 4]);
     for (const s of [1, -1]) {
       ctx.beginPath();
-      ctx.arc(cx, cy - s * (1 / Q) * sR, rad * sR, 0, Math.PI * 2);
+      traceSafeCircle(cx, cy - s * (1 / Q) * sR, rad * sR);
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -17971,39 +18200,181 @@ function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'dark', sl
     }
   }
 
-  // Classic Smith Chart "Yin & Yang" L-Match Topology Zones (r = 1 and g = 1 circles)
+  // Smith Chart Matching Topology Zones: Yin-Yang (L-Match / C-Match), r=1 / g=1, or 4-Zone Map
   if (!isPolar && state.targets && state.targets.lMatchZones) {
+    const zMode = ['yinyang', 'rg', 'both'].includes(state.targets.lMatchZoneMode) ? state.targets.lMatchZoneMode : 'yinyang';
     const pR1 = g2c({ re: 0.5, im: 0 });
     const pG1 = g2c({ re: -0.5, im: 0 });
     const rHalf = 0.5 * sR;
-    // Soft teal r > 1 zone (Shunt element first)
+    const colAmberFill = isLight ? 'rgba(217, 119, 6, 0.085)' : 'rgba(232, 137, 72, 0.095)';
+    const colAmberStroke = isLight ? 'rgba(217, 119, 6, 0.58)' : 'rgba(232, 137, 72, 0.62)';
+    const colAmberTxt = isLight ? 'rgba(180, 83, 9, 0.90)' : 'rgba(240, 154, 92, 0.92)';
+    const colTealFill = isLight ? 'rgba(13, 148, 136, 0.085)' : 'rgba(79, 196, 173, 0.095)';
+    const colTealStroke = isLight ? 'rgba(13, 148, 136, 0.58)' : 'rgba(79, 196, 173, 0.62)';
+    const colTealTxt = isLight ? 'rgba(15, 118, 110, 0.90)' : 'rgba(122, 226, 206, 0.92)';
+    const colBlueFill = isLight ? 'rgba(37, 99, 235, 0.075)' : 'rgba(111, 168, 232, 0.09)';
+    const colBlueTxt = isLight ? 'rgba(29, 78, 216, 0.88)' : 'rgba(147, 197, 253, 0.92)';
+    const colVioletFill = isLight ? 'rgba(124, 58, 237, 0.075)' : 'rgba(188, 150, 234, 0.09)';
+    const colVioletTxt = isLight ? 'rgba(109, 40, 217, 0.88)' : 'rgba(212, 186, 246, 0.92)';
+
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(pR1.x, pR1.y, rHalf, 0, Math.PI * 2);
-    ctx.fillStyle = isLight ? 'rgba(13, 148, 136, 0.07)' : 'rgba(79, 196, 173, 0.08)';
-    ctx.fill();
-    ctx.strokeStyle = isLight ? 'rgba(13, 148, 136, 0.55)' : 'rgba(79, 196, 173, 0.58)';
-    ctx.lineWidth = 1.25;
-    ctx.setLineDash([4, 3]);
-    ctx.stroke();
-    // Soft amber g > 1 zone (Series element first)
-    ctx.beginPath();
-    ctx.arc(pG1.x, pG1.y, rHalf, 0, Math.PI * 2);
-    ctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.07)' : 'rgba(232, 137, 72, 0.08)';
-    ctx.fill();
-    ctx.strokeStyle = isLight ? 'rgba(217, 119, 6, 0.55)' : 'rgba(232, 137, 72, 0.58)';
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (sR >= 75) {
-      ctx.font = '600 9.5px -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = isLight ? 'rgba(15, 118, 110, 0.85)' : 'rgba(122, 226, 206, 0.85)';
-      ctx.fillText('r > 1', pR1.x, pR1.y - 6);
-      ctx.fillText('Shunt 1st', pR1.x, pR1.y + 6);
-      ctx.fillStyle = isLight ? 'rgba(180, 83, 9, 0.85)' : 'rgba(240, 154, 92, 0.88)';
-      ctx.fillText('g > 1', pG1.x, pG1.y - 6);
-      ctx.fillText('Series 1st', pG1.x, pG1.y + 6);
+    if (zMode === 'yinyang') {
+      // Cool Yin half (upper unit circle + g=1 upper excluded + r=1 lower included) — C-Match / HP (Ser C · Sh L)
+      ctx.beginPath();
+      traceArcPts(cx, cy, sR, 0, -Math.PI, true);
+      traceArcPts(pG1.x, pG1.y, rHalf, Math.PI, 2 * Math.PI, false);
+      traceArcPts(pR1.x, pR1.y, rHalf, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fillStyle = colTealFill;
+      ctx.fill();
+
+      // Warm Yang half (lower unit circle + g=1 upper included + r=1 lower excluded) — L-Match / LP (Ser L · Sh C)
+      ctx.beginPath();
+      traceArcPts(cx, cy, sR, 0, Math.PI, true);
+      traceArcPts(pG1.x, pG1.y, rHalf, Math.PI, 2 * Math.PI, false);
+      traceArcPts(pR1.x, pR1.y, rHalf, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fillStyle = colAmberFill;
+      ctx.fill();
+
+      // Dashed r=1 and g=1 reference circles
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      traceSafeCircle(pR1.x, pR1.y, rHalf);
+      ctx.strokeStyle = colTealStroke;
+      ctx.stroke();
+      ctx.beginPath();
+      traceSafeCircle(pG1.x, pG1.y, rHalf);
+      ctx.strokeStyle = colAmberStroke;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Solid S-curve dividing L-Match and C-Match halves
+      ctx.beginPath();
+      traceArcPts(pG1.x, pG1.y, rHalf, Math.PI, 2 * Math.PI, true);
+      traceArcPts(pR1.x, pR1.y, rHalf, Math.PI, 0, false);
+      ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.62)' : 'rgba(226, 232, 240, 0.58)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      if (sR >= 75) {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 9.5px -apple-system, sans-serif';
+        ctx.fillStyle = colTealTxt;
+        ctx.fillText('C-Match', cx + sR * 0.24, cy - sR * 0.54);
+        ctx.font = '600 8.2px -apple-system, sans-serif';
+        ctx.fillText('HP · Ser C / Sh L', cx + sR * 0.24, cy - sR * 0.54 + 11);
+
+        ctx.font = '700 9.5px -apple-system, sans-serif';
+        ctx.fillStyle = colAmberTxt;
+        ctx.fillText('L-Match', cx - sR * 0.24, cy + sR * 0.54);
+        ctx.font = '600 8.2px -apple-system, sans-serif';
+        ctx.fillText('LP · Ser L / Sh C', cx - sR * 0.24, cy + sR * 0.54 + 11);
+
+        if (sR >= 100) {
+          ctx.font = '600 7.8px ui-monospace, monospace';
+          ctx.fillStyle = colAmberTxt;
+          ctx.fillText('g > 1', pG1.x, pG1.y - 11);
+          ctx.fillStyle = colTealTxt;
+          ctx.fillText('r > 1', pR1.x, pR1.y + 11);
+        }
+      }
+    } else if (zMode === 'both') {
+      // 4-Zone Map: r>1 (upper/lower), g>1 (upper/lower), and outer inductive/capacitive crescents
+      ctx.beginPath();
+      traceArcPts(pR1.x, pR1.y, rHalf, Math.PI, 2 * Math.PI, true);
+      ctx.closePath();
+      ctx.fillStyle = colTealFill;
+      ctx.fill();
+
+      ctx.beginPath();
+      traceArcPts(pR1.x, pR1.y, rHalf, 0, Math.PI, true);
+      ctx.closePath();
+      ctx.fillStyle = colBlueFill;
+      ctx.fill();
+
+      ctx.beginPath();
+      traceArcPts(pG1.x, pG1.y, rHalf, Math.PI, 2 * Math.PI, true);
+      ctx.closePath();
+      ctx.fillStyle = colAmberFill;
+      ctx.fill();
+
+      ctx.beginPath();
+      traceArcPts(pG1.x, pG1.y, rHalf, 0, Math.PI, true);
+      ctx.closePath();
+      ctx.fillStyle = colVioletFill;
+      ctx.fill();
+
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceSafeCircle(pR1.x, pR1.y, rHalf);
+      ctx.strokeStyle = colTealStroke;
+      ctx.stroke();
+      ctx.beginPath();
+      traceSafeCircle(pG1.x, pG1.y, rHalf);
+      ctx.strokeStyle = colAmberStroke;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (sR >= 82) {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '600 8px -apple-system, sans-serif';
+        ctx.fillStyle = colTealTxt;
+        ctx.fillText('r>1, +jX', pR1.x, pR1.y - rHalf * 0.42 - 5);
+        ctx.fillText('Sh C / Ser L', pR1.x, pR1.y - rHalf * 0.42 + 5);
+
+        ctx.fillStyle = colBlueTxt;
+        ctx.fillText('r>1, −jX', pR1.x, pR1.y + rHalf * 0.42 - 5);
+        ctx.fillText('Sh L / Ser C', pR1.x, pR1.y + rHalf * 0.42 + 5);
+
+        ctx.fillStyle = colAmberTxt;
+        ctx.fillText('g>1, +jX', pG1.x, pG1.y - rHalf * 0.42 - 5);
+        ctx.fillText('Ser L / Sh C', pG1.x, pG1.y - rHalf * 0.42 + 5);
+
+        ctx.fillStyle = colVioletTxt;
+        ctx.fillText('g>1, −jX', pG1.x, pG1.y + rHalf * 0.42 - 5);
+        ctx.fillText('Ser C / Sh L', pG1.x, pG1.y + rHalf * 0.42 + 5);
+      }
+    } else {
+      // Classic r = 1 and g = 1 circles
+      ctx.beginPath();
+      traceSafeCircle(pR1.x, pR1.y, rHalf);
+      ctx.fillStyle = colTealFill;
+      ctx.fill();
+      ctx.strokeStyle = colTealStroke;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+
+      ctx.beginPath();
+      traceSafeCircle(pG1.x, pG1.y, rHalf);
+      ctx.fillStyle = colAmberFill;
+      ctx.fill();
+      ctx.strokeStyle = colAmberStroke;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (sR >= 75) {
+        ctx.font = '600 9.5px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = colTealTxt;
+        ctx.fillText('r > 1', pR1.x, pR1.y - 6);
+        ctx.fillText('Shunt 1st', pR1.x, pR1.y + 6);
+        ctx.fillStyle = colAmberTxt;
+        ctx.fillText('g > 1', pG1.x, pG1.y - 6);
+        ctx.fillText('Series 1st', pG1.x, pG1.y + 6);
+        if (sR >= 92) {
+          ctx.font = '600 8px -apple-system, sans-serif';
+          ctx.fillStyle = isLight ? 'rgba(51, 65, 85, 0.72)' : 'rgba(203, 213, 225, 0.76)';
+          ctx.fillText('+jX · C 1st / Both', cx, cy - sR * 0.68);
+          ctx.fillText('−jX · L 1st / Both', cx, cy + sR * 0.68);
+        }
+      }
     }
     ctx.restore();
   }
@@ -18061,8 +18432,8 @@ function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'dark', sl
           ctx.rect(cx - sR, cy - sR, 2 * sR, sR);
           ctx.clip();
           ctx.beginPath();
-          ctx.arc(cx, cy, sR, 0, Math.PI * 2);
-          ctx.arc(cx, cy + (1 / Q) * sR, rad * sR, 0, Math.PI * 2, true);
+          traceSafeCircle(cx, cy, sR);
+          traceSafeCircle(cx, cy + (1 / Q) * sR, rad * sR, true);
           ctx.fill('evenodd');
           ctx.restore();
           ctx.save();
@@ -18070,16 +18441,16 @@ function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'dark', sl
           ctx.rect(cx - sR, cy, 2 * sR, sR);
           ctx.clip();
           ctx.beginPath();
-          ctx.arc(cx, cy, sR, 0, Math.PI * 2);
-          ctx.arc(cx, cy - (1 / Q) * sR, rad * sR, 0, Math.PI * 2, true);
+          traceSafeCircle(cx, cy, sR);
+          traceSafeCircle(cx, cy - (1 / Q) * sR, rad * sR, true);
           ctx.fill('evenodd');
           ctx.restore();
         } else {
           ctx.beginPath();
-          ctx.arc(cx, cy - (1 / Q) * sR, rad * sR, 0, Math.PI * 2);
+          traceSafeCircle(cx, cy - (1 / Q) * sR, rad * sR);
           ctx.clip();
           ctx.beginPath();
-          ctx.arc(cx, cy + (1 / Q) * sR, rad * sR, 0, Math.PI * 2);
+          traceSafeCircle(cx, cy + (1 / Q) * sR, rad * sR);
           ctx.clip();
           ctx.fillStyle = fillCol;
           ctx.fillRect(cx - sR, cy - sR, 2 * sR, 2 * sR);
@@ -18091,7 +18462,7 @@ function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'dark', sl
         ctx.setLineDash([4, 3]);
         for (const s of [1, -1]) {
           ctx.beginPath();
-          ctx.arc(cx, cy - s * (1 / Q) * sR, rad * sR, 0, Math.PI * 2);
+          traceSafeCircle(cx, cy - s * (1 / Q) * sR, rad * sR);
           ctx.stroke();
         }
         ctx.setLineDash([]);
@@ -18103,7 +18474,7 @@ function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'dark', sl
 
   // Unit Circle Rim + Strictly Equally-Spaced Outer Reflection Angle Ticks
   ctx.beginPath();
-  ctx.arc(cx, cy, sR, 0, Math.PI * 2);
+  traceSafeCircle(cx, cy, sR);
   ctx.strokeStyle = pal.rim;
   ctx.lineWidth = 1.5;
   ctx.stroke();
@@ -18119,24 +18490,24 @@ function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'dark', sl
       const cRad = circ.radius * sR;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, baseOuterR, 0, Math.PI * 2);
+      traceSafeCircle(cx, cy, baseOuterR);
       ctx.clip();
       const stabCol = isLight ? '#dc2626' : '#f07178';
       const stabFill = isLight ? 'rgba(220,38,38,0.10)' : 'rgba(240,113,120,0.13)';
       if (circ.unstableInside) {
         ctx.beginPath();
-        ctx.arc(cPt.x, cPt.y, cRad, 0, Math.PI * 2);
+        traceSafeCircle(cPt.x, cPt.y, cRad);
         ctx.fillStyle = stabFill;
         ctx.fill();
       } else {
         ctx.beginPath();
-        ctx.arc(cx, cy, baseOuterR, 0, Math.PI * 2, false);
-        ctx.arc(cPt.x, cPt.y, cRad, 0, Math.PI * 2, true);
+        traceSafeCircle(cx, cy, baseOuterR, false);
+        traceSafeCircle(cPt.x, cPt.y, cRad, true);
         ctx.fillStyle = stabFill;
         ctx.fill('evenodd');
       }
       ctx.beginPath();
-      ctx.arc(cPt.x, cPt.y, cRad, 0, Math.PI * 2);
+      traceSafeCircle(cPt.x, cPt.y, cRad);
       ctx.strokeStyle = stabCol;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 3]);
@@ -19765,6 +20136,24 @@ function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customDims = n
   let defaultStep = isFine ? 5 : 6;
 
   const allPts = pA.concat(...ovSamples.map(o => o.pts), tolPts);
+  const matchingRegionVals = (clampLo, clampHi) => {
+    const regs = Array.isArray(state.targets && state.targets.regions)
+      ? state.targets.regions.filter(r => r && r.enabled !== false && r.scope !== 'smith')
+      : [];
+    const out = [];
+    for (const reg of regs) {
+      let effVal = Number(reg.val);
+      if (!Number.isFinite(effVal)) continue;
+      let match = reg.metric === metric;
+      if (!match && reg.metric === 's11db' && metric === 'rl') { match = true; effVal = -effVal; }
+      else if (!match && reg.metric === 'rl' && metric === 's11db') { match = true; effVal = -effVal; }
+      else if (!match && reg.metric === 's22db' && metric === 's22') { match = true; effVal = -effVal; }
+      else if (!match && reg.metric === 's21' && metric === 'gain') { match = true; }
+      if (!match) continue;
+      out.push(Math.max(clampLo, Math.min(clampHi, effVal)));
+    }
+    return out;
+  };
   const minMaxArr = (arr) => {
     let mn = arr[0];
     let mx = arr[0];
@@ -19787,6 +20176,7 @@ function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customDims = n
       const tVal = 20 * Math.log10(Math.max(1e-5, getTargetRho()));
       if (Number.isFinite(tVal)) vals.push(Math.max(-80, tVal));
     }
+    vals.push(...matchingRegionVals(-80, 20));
     if (vals.length) {
       const { mn: minV, mx: maxV } = minMaxArr(vals);
       const pad = Math.max(2, (Math.max(0, maxV) - minV) * 0.12);
@@ -19815,6 +20205,7 @@ function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customDims = n
       const tVal = -20 * Math.log10(Math.max(1e-5, getTargetRho()));
       if (Number.isFinite(tVal)) vals.push(Math.min(80, tVal));
     }
+    vals.push(...matchingRegionVals(-20, 80));
     if (vals.length) {
       const { mn: minV, mx: maxV } = minMaxArr(vals);
       const pad = Math.max(2, (maxV - Math.min(0, minV)) * 0.12);
@@ -19837,6 +20228,7 @@ function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customDims = n
       const tVal = (1 + rho) / Math.max(1e-5, 1 - rho);
       if (Number.isFinite(tVal)) vals.push(Math.min(20, tVal));
     }
+    vals.push(...matchingRegionVals(1, 20));
     if (vals.length) {
       const { mx: maxV } = minMaxArr(vals);
       const pad = Math.max(0.4, (maxV - 1) * 0.12);
@@ -19859,6 +20251,7 @@ function renderRectTo(canvas, ctx, hoverX = null, hoverEl = null, customDims = n
       const v = pt[k];
       if (Number.isFinite(v) && v > -150) vals.push(Math.max(-130, Math.min(60, v)));
     }
+    vals.push(...matchingRegionVals(-100, 40));
     if (vals.length) {
       const { mn: minV, mx: maxV } = minMaxArr(vals);
       const pad = Math.max(2, (maxV - minV) * 0.12);
@@ -21122,19 +21515,26 @@ function drawMiniElemV(kind, x, y1, y2, col, bodyFill, isIEC) {
   return out;
 }
 
-function slotWidthOf(c, showVals) {
-  if (c.type !== 'subgroup') return 58;
+function slotWidthOf(c, showVals, isMono = false) {
+  if (c.type !== 'subgroup') {
+    if (isMono && (isShunt(c) || c.type === 'openSeriesStub' || c.type === 'shortSeriesStub')) {
+      return showVals ? 84 : 70;
+    }
+    return 58;
+  }
   const n = Math.max(1, Math.min(3, (c.elements || []).length));
   if (c.mount === 'series' && c.groupType !== 'parallel') {
     return n >= 3 ? 112 : (n === 2 ? 88 : 58);
   }
   if (c.mount === 'shunt' && c.groupType === 'parallel') {
-    return n >= 3 ? 98 : (n === 2 ? 82 : 58);
+    const base = n >= 3 ? 98 : (n === 2 ? 82 : 58);
+    return isMono ? base + (showVals ? 30 : 20) : base;
   }
   if (c.mount === 'series' && c.groupType === 'parallel') {
     return showVals ? 84 : 66;
   }
-  return showVals ? (n >= 3 ? 82 : 78) : 58;
+  const base = showVals ? (n >= 3 ? 82 : 78) : 58;
+  return isMono ? base + 18 : base;
 }
 
 function schemCompColor(hex, isLight) {
@@ -21234,7 +21634,7 @@ function buildSchematicSVG(fitWidth = false, theme = 'dark', monoComps = false, 
   const srcX = showPorts ? 56 : 26;
   const startX = showPorts ? 84 : 54;
   const endPad = (showZout ? 32 : 20) + (showPorts ? 54 : 22);
-  const widths = ordered.map(c => slotWidthOf(c, showVals));
+  const widths = ordered.map(c => slotWidthOf(c, showVals, isMono));
   const bodyW = ordered.length ? widths.reduce((a, b) => a + b, 0) : 72;
   const totalW = Math.max(264, startX + bodyW + endPad);
 
@@ -21314,49 +21714,149 @@ function buildSchematicSVG(fitWidth = false, theme = 'dark', monoComps = false, 
     const segW = widths[cIdx];
     const col = c.enabled ? (isMono ? pal.monoInk : schemCompColor(c.color, isLight)) : pal.disabled;
     const op = c.enabled ? 1 : 0.4;
-    const mx = x + segW / 2;
+    const isShuntComp = isShunt(c);
+    const isHangStub = c.type === 'openSeriesStub' || c.type === 'shortSeriesStub';
+    const isSub = c.type === 'subgroup';
+    const isShuntParSub = isSub && c.mount === 'shunt' && c.groupType === 'parallel' && (c.elements || []).length > 1;
+    let mx = x + segW / 2;
+    if (isMono && !isSub && (isShuntComp || isHangStub)) {
+      mx = x + Math.min(26, Math.round(segW * 0.34));
+    } else if (isMono && isSub && c.mount === 'shunt' && !isShuntParSub) {
+      mx = x + Math.round((segW - 18) / 2);
+    }
     const isSel = state.selectedCompId === c.id && !noSel;
     const desId = isMono ? getCompDesignator(compsOrig, c.id) : '';
+    const cyMid = (topY + gndY) / 2;
 
     s += `<g opacity="${op}" ${noSel ? '' : `class="schem-comp" data-comp-id="${c.id}" style="cursor:pointer"`}>`;
     if (!noSel) {
       s += `<rect x="${x + 1}" y="0" width="${segW - 2}" height="${h}" rx="5" fill="${isSel ? pal.selFill : 'transparent'}" stroke="${isSel ? pal.selStroke : 'none'}" stroke-width="1" pointer-events="all"/>`;
     }
-    if (desId) {
-      s += `<text x="${x + 4}" y="${h - 4}" text-anchor="start" fill="${col}" opacity="0.82" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
-    }
 
-    if (c.type === 'subgroup') {
-      if (showVals) {
-        const lines = subgroupValueLines(c);
-        if (lines.length === 1) {
-          s += `<text x="${mx}" y="11" text-anchor="middle" fill="${col}" font-size="7.2" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+    if (isMono) {
+      if (isSub) {
+        const lines = showVals ? subgroupValueLines(c) : [];
+        if (c.mount === 'shunt') {
+          const nEls = Math.min(3, (c.elements || []).length);
+          const legGap = nEls === 3 ? 22 : 24;
+          const rightEdge = isShuntParSub ? (mx + ((nEls - 1) * legGap) / 2 + 9) : (mx + 10);
+          const allLines = [
+            ...(desId ? [{ txt: desId, fw: '700', fs: 7.4, op: 0.88 }] : []),
+            ...lines.map(t => ({ txt: t, fw: '400', fs: 6.7, op: 1 }))
+          ];
+          const lineH = 8.8;
+          const y0 = cyMid - ((allLines.length - 1) * lineH) / 2 + 2.5;
+          allLines.forEach((ln, li) => {
+            s += `<text x="${rightEdge}" y="${(y0 + li * lineH).toFixed(1)}" text-anchor="start" fill="${col}" opacity="${ln.op}" font-size="${ln.fs}" font-weight="${ln.fw}" font-family="monospace" pointer-events="none">${escSvg(ln.txt)}</text>`;
+          });
         } else {
-          s += `<text x="${mx}" y="8.5" text-anchor="middle" fill="${col}" font-size="6.7" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
-          s += `<text x="${mx}" y="16" text-anchor="middle" fill="${col}" font-size="6.7" font-family="monospace" pointer-events="none">${escSvg(lines[1])}</text>`;
+          const nEls = Math.min(3, (c.elements || []).length);
+          const aboveY = (c.groupType === 'parallel' && nEls >= 3) ? topY - 22 : (c.groupType === 'parallel' && nEls === 2 ? topY - 17 : topY - 12);
+          const belowY = (c.groupType === 'parallel' && nEls >= 3) ? topY + 28 : (c.groupType === 'parallel' && nEls === 2 ? topY + 23 : topY + 18);
+          if (desId) {
+            s += `<text x="${mx}" y="${aboveY}" text-anchor="middle" fill="${col}" opacity="0.86" font-size="7.4" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          }
+          if (lines.length === 1) {
+            s += `<text x="${mx}" y="${belowY}" text-anchor="middle" fill="${col}" font-size="7.0" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+          } else if (lines.length >= 2) {
+            s += `<text x="${mx}" y="${belowY - 2}" text-anchor="middle" fill="${col}" font-size="6.5" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+            s += `<text x="${mx}" y="${belowY + 6.5}" text-anchor="middle" fill="${col}" font-size="6.5" font-family="monospace" pointer-events="none">${escSvg(lines[1])}</text>`;
+          }
+        }
+      } else if (c.type === 'touchstone') {
+        const isCustomSym = c.symbolType && c.symbolType !== 'square' && !isShuntComp;
+        const custom = (c.customName || '').trim();
+        const flipMark = c.flipped && c.tsData && c.tsData.ports === 2 ? ' ⇄' : '';
+        const nameLbl = custom ? `${custom}${flipMark}` : (flipMark ? 'P2⇄P1' : '');
+        if (isShuntComp) {
+          const lx = mx + 14;
+          const allLines = [
+            ...(desId ? [{ txt: desId, fw: '700', fs: 7.5, op: 0.88 }] : []),
+            ...(nameLbl ? [{ txt: nameLbl, fw: '400', fs: 7.4, op: 1 }] : [])
+          ];
+          const lineH = 9.5;
+          const y0 = cyMid - ((allLines.length - 1) * lineH) / 2 + 2.5;
+          allLines.forEach((ln, li) => {
+            s += `<text x="${lx}" y="${(y0 + li * lineH).toFixed(1)}" text-anchor="start" fill="${col}" opacity="${ln.op}" font-size="${ln.fs}" font-weight="${ln.fw}" font-family="monospace" pointer-events="none">${escSvg(ln.txt)}</text>`;
+          });
+        } else {
+          if (desId) {
+            s += `<text x="${mx}" y="${topY - 12}" text-anchor="middle" fill="${col}" opacity="0.86" font-size="7.4" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          }
+          if (nameLbl) {
+            s += `<text x="${mx}" y="${topY + (isCustomSym ? 19 : 17.5)}" text-anchor="middle" fill="${col}" font-size="7.6" font-family="monospace" pointer-events="none">${escSvg(nameLbl)}</text>`;
+          } else if (isCustomSym) {
+            s += `<text x="${mx}" y="${topY + 18.5}" text-anchor="middle" fill="${col}" font-size="7.2" font-weight="600" opacity="0.88" font-family="sans-serif" pointer-events="none">SnP</text>`;
+          }
+        }
+      } else {
+        const lbl = showVals ? compShortLbl(c) : '';
+        if (isShuntComp) {
+          const lx = mx + (c.type === 'parC' ? 10 : (c.type === 'openShuntStub' || c.type === 'shortShuntStub' ? 8.5 : 9.5));
+          if (desId && lbl) {
+            s += `<text x="${lx}" y="${cyMid - 1.5}" text-anchor="start" fill="${col}" opacity="0.88" font-size="7.4" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+            s += `<text x="${lx}" y="${cyMid + 8.5}" text-anchor="start" fill="${col}" font-size="7.8" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          } else if (desId) {
+            s += `<text x="${lx}" y="${cyMid + 2.5}" text-anchor="start" fill="${col}" opacity="0.88" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          } else if (lbl) {
+            s += `<text x="${lx}" y="${cyMid + 2.5}" text-anchor="start" fill="${col}" font-size="7.8" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          }
+        } else if (isHangStub) {
+          const lx = mx + 9;
+          if (desId && lbl) {
+            s += `<text x="${lx}" y="${topY + 9}" text-anchor="start" fill="${col}" opacity="0.88" font-size="7.4" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+            s += `<text x="${lx}" y="${topY + 18.5}" text-anchor="start" fill="${col}" font-size="7.6" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          } else if (desId) {
+            s += `<text x="${lx}" y="${topY + 13}" text-anchor="start" fill="${col}" opacity="0.88" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          } else if (lbl) {
+            s += `<text x="${lx}" y="${topY + 13}" text-anchor="start" fill="${col}" font-size="7.6" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          }
+        } else {
+          if (desId) {
+            s += `<text x="${mx}" y="${topY - 11.5}" text-anchor="middle" fill="${col}" opacity="0.88" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+          }
+          if (lbl) {
+            s += `<text x="${mx}" y="${topY + 17.5}" text-anchor="middle" fill="${col}" font-size="8.0" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+          }
         }
       }
-    } else if (c.type === 'touchstone') {
-      const isCustomSym = c.symbolType && c.symbolType !== 'square' && !isShunt(c);
-      const custom = (c.customName || '').trim();
-      const flipMark = c.flipped && c.tsData && c.tsData.ports === 2 ? ' ⇄' : '';
-      let topLbl = '';
-      if (custom) {
-        topLbl = `${custom}${flipMark}`;
-      } else if (flipMark) {
-        topLbl = 'P2⇄P1';
-      }
-      if (topLbl) {
-        s += `<text x="${mx}" y="12" text-anchor="middle" fill="${col}" font-size="8" font-family="monospace" pointer-events="none">${escSvg(topLbl)}</text>`;
-      }
-      if (isCustomSym) {
-        // Place "SnP" indicator cleanly on the opposite side (below symbol) from the component name (top)
-        s += `<text x="${mx}" y="${topY + 18.5}" text-anchor="middle" fill="${col}" font-size="7.2" font-weight="600" opacity="0.88" font-family="sans-serif" pointer-events="none">SnP</text>`;
-      }
     } else {
-      const lbl = showVals ? compShortLbl(c) : '';
-      if (lbl) {
-        s += `<text x="${mx}" y="12" text-anchor="middle" fill="${col}" font-size="8.5" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+      if (desId) {
+        s += `<text x="${x + 4}" y="${h - 4}" text-anchor="start" fill="${col}" opacity="0.82" font-size="7.5" font-weight="700" font-family="monospace" pointer-events="none">${escSvg(desId)}</text>`;
+      }
+
+      if (c.type === 'subgroup') {
+        if (showVals) {
+          const lines = subgroupValueLines(c);
+          if (lines.length === 1) {
+            s += `<text x="${mx}" y="11" text-anchor="middle" fill="${col}" font-size="7.2" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+          } else {
+            s += `<text x="${mx}" y="8.5" text-anchor="middle" fill="${col}" font-size="6.7" font-family="monospace" pointer-events="none">${escSvg(lines[0])}</text>`;
+            s += `<text x="${mx}" y="16" text-anchor="middle" fill="${col}" font-size="6.7" font-family="monospace" pointer-events="none">${escSvg(lines[1])}</text>`;
+          }
+        }
+      } else if (c.type === 'touchstone') {
+        const isCustomSym = c.symbolType && c.symbolType !== 'square' && !isShuntComp;
+        const custom = (c.customName || '').trim();
+        const flipMark = c.flipped && c.tsData && c.tsData.ports === 2 ? ' ⇄' : '';
+        let topLbl = '';
+        if (custom) {
+          topLbl = `${custom}${flipMark}`;
+        } else if (flipMark) {
+          topLbl = 'P2⇄P1';
+        }
+        if (topLbl) {
+          s += `<text x="${mx}" y="12" text-anchor="middle" fill="${col}" font-size="8" font-family="monospace" pointer-events="none">${escSvg(topLbl)}</text>`;
+        }
+        if (isCustomSym) {
+          // Place "SnP" indicator cleanly on the opposite side (below symbol) from the component name (top)
+          s += `<text x="${mx}" y="${topY + 18.5}" text-anchor="middle" fill="${col}" font-size="7.2" font-weight="600" opacity="0.88" font-family="sans-serif" pointer-events="none">SnP</text>`;
+        }
+      } else {
+        const lbl = showVals ? compShortLbl(c) : '';
+        if (lbl) {
+          s += `<text x="${mx}" y="12" text-anchor="middle" fill="${col}" font-size="8.5" font-family="monospace" pointer-events="none">${escSvg(lbl)}</text>`;
+        }
       }
     }
 
@@ -21898,6 +22398,59 @@ function buildMiniInspectLadderSVG(comp, color = '#6fa8e8') {
 const R_UNIT_OPTS = [[1e-3, 'mΩ'], [1, 'Ω'], [1e3, 'kΩ'], [1e6, 'MΩ']];
 const L_UNIT_OPTS = [[1e-12, 'pH'], [1e-9, 'nH'], [1e-6, 'µH'], [1e-3, 'mH'], [1, 'H']];
 const C_UNIT_OPTS = [[1e-18, 'aF'], [1e-15, 'fF'], [1e-12, 'pF'], [1e-9, 'nF'], [1e-6, 'µF'], [1e-3, 'mF']];
+
+function fmtPortExtDisp(ps, mode, er, f0Hz) {
+  const raw = portExtPsToDisplay(Number(ps) || 0, mode, er, f0Hz);
+  if (Math.abs(raw) < 1e-9) return '';
+  return String(Number(raw.toPrecision(6)));
+}
+
+function buildPortExtHtml(c, is2Port, opts = {}) {
+  const isInspect = Boolean(opts.isInspect);
+  const kAttr = isInspect ? ` data-ikey="${escHtml(opts.key || '')}"` : '';
+  const actAttr = isInspect ? 'data-iact' : 'data-act';
+  const actPfx = isInspect ? 'ext-' : 'ts-ext-';
+  const inpCls = isInspect ? 'inspect-ext-inp' : 'ts-ext-inp';
+  const inpAttr = isInspect ? 'data-iext' : 'data-ts-ext';
+  const mode = ['ps', 'mm', 'deg'].includes(c.portExtMode) ? c.portExtMode : 'ps';
+  const er = (Number.isFinite(Number(c.portExtEr)) && Number(c.portExtEr) >= 1) ? Number(c.portExtEr) : 1;
+  const f0Hz = getFreqHz();
+  const ext1 = Number(c.portExt1Ps) || 0;
+  const ext2 = Number(c.portExt2Ps) || 0;
+  const loss1 = Number(c.portExtLoss1) || 0;
+  const loss2 = Number(c.portExtLoss2) || 0;
+  const linked = Boolean(is2Port && c.portExtLinked);
+  const isOpen = Boolean(c.portExtOpen);
+  const hasAny = ext1 !== 0 || loss1 !== 0 || (is2Port && (ext2 !== 0 || loss2 !== 0));
+  const hasMoreCfg = loss1 !== 0 || (is2Port && loss2 !== 0) || er !== 1 || linked;
+  const v1 = fmtPortExtDisp(ext1, mode, er, f0Hz);
+  const v2 = fmtPortExtDisp(ext2, mode, er, f0Hz);
+  const unitLabel = mode === 'deg' ? '°@f₀' : mode;
+  return `<div class="ts-ext-wrap${isInspect ? ' inspect-ext-wrap' : ''}">
+    <div class="ts-ext-row" title="Port Extension / De-embedding (+ removes fixture delay/loss toward DUT, − adds fixture delay/loss)">
+      <span class="sub-lbl">${isInspect ? 'Ext' : 'Port Ext'}</span>
+      <label class="ts-ext-fld"><span class="mono sub-lbl">P1</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ${inpCls}" ${inpAttr}="1"${kAttr} value="${v1}" placeholder="0" /></label>
+      ${is2Port ? `<label class="ts-ext-fld"><span class="mono sub-lbl">P2</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ${inpCls}" ${inpAttr}="2"${kAttr} value="${v2}" placeholder="0" ${linked ? 'disabled title="Linked to P1"' : ''} /></label>` : ''}
+      <select class="rf-select ts-ext-unit" ${isInspect ? 'data-iext-mode="1"' : 'data-ts-ext-mode="1"'}${kAttr} title="Extension unit (ps, physical length mm, or electrical degrees at f₀)">
+        <option value="ps" ${mode === 'ps' ? 'selected' : ''}>ps</option>
+        <option value="mm" ${mode === 'mm' ? 'selected' : ''}>mm</option>
+        <option value="deg" ${mode === 'deg' ? 'selected' : ''}>°@f₀</option>
+      </select>
+      <div class="ts-ext-actions">
+        ${(ext1 !== 0 || (is2Port && ext2 !== 0)) ? `<button type="button" class="btn btn-xs ts-ext-btn" ${actAttr}="${actPfx}neg"${kAttr} title="Flip extension sign (+ ↔ −)">±</button>` : ''}
+        ${hasAny ? `<button type="button" class="btn btn-xs ts-ext-reset" ${actAttr}="${actPfx}reset"${kAttr} title="Clear port extensions &amp; loss">0</button>` : ''}
+        <button type="button" class="btn btn-xs ts-ext-btn ${(isOpen || hasMoreCfg) ? 'active' : ''}" ${actAttr}="${actPfx}more"${kAttr} title="More port extension options (ε_eff, loss, link, auto)">⋯</button>
+      </div>
+    </div>
+    ${isOpen ? `<div class="ts-ext-more">
+      <label class="ts-ext-fld" title="Effective dielectric constant ε_eff (used for mm unit conversion)"><span class="mono sub-lbl">ε<sub>eff</sub></span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp-sm" ${isInspect ? 'data-iext-opt="er"' : 'data-ts-ext-opt="er"'}${kAttr} value="${er}" /></label>
+      <label class="ts-ext-fld" title="Fixture insertion loss at f₀ (+dB compensates/removes loss, scales as √(f/f₀))"><span class="mono sub-lbl">L1</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp-sm" ${isInspect ? 'data-iext-opt="loss1"' : 'data-ts-ext-opt="loss1"'}${kAttr} value="${loss1 !== 0 ? loss1 : ''}" placeholder="0" /><span class="mono sub-lbl">dB</span></label>
+      ${is2Port ? `<label class="ts-ext-fld" title="Port 2 fixture insertion loss at f₀ (dB)"><span class="mono sub-lbl">L2</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp-sm" ${isInspect ? 'data-iext-opt="loss2"' : 'data-ts-ext-opt="loss2"'}${kAttr} value="${loss2 !== 0 ? loss2 : ''}" placeholder="0" ${linked ? 'disabled' : ''} /><span class="mono sub-lbl">dB</span></label>` : ''}
+      ${is2Port ? `<label class="ts-ext-link-lbl" title="Mirror P1 delay and loss to P2"><input type="checkbox" class="chk-blue" ${isInspect ? 'data-iext-link="1"' : 'data-ts-ext-link="1"'}${kAttr} ${linked ? 'checked' : ''} />Link P1=P2</label>` : ''}
+      <button type="button" class="btn btn-xs ts-ext-btn" ${actAttr}="${actPfx}auto"${kAttr} title="Estimate electrical delay from Open/Short phase slope (${unitLabel})">Auto</button>
+    </div>` : ''}
+  </div>`;
+}
 
 function unitOptionsHtml(opts, curVal) {
   const v = Number(curVal) || opts[1][0];
@@ -22502,12 +23055,7 @@ function renderCompList(callbacks) {
             <button class="${c.s1pMode === 'load' ? 'active' : ''}" data-act="set-key" data-key="s1pMode" data-val="load" title="Replace downstream load with this .s1p impedance">Load</button>
           </div>
         </div>` : ''}
-        ${hasData ? `<div class="ts-ext-row" title="Port Extension / De-embedding delay (+ps removes electrical delay toward DUT, −ps adds line delay)">
-          <span class="sub-lbl">Port Ext</span>
-          <label class="ts-ext-fld"><span class="mono sub-lbl">P1</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp" data-ts-ext="1" value="${ext1 !== 0 ? ext1 : ''}" placeholder="0" /><span class="mono sub-lbl">ps</span></label>
-          ${is2Port ? `<label class="ts-ext-fld"><span class="mono sub-lbl">P2</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr ts-ext-inp" data-ts-ext="2" value="${ext2 !== 0 ? ext2 : ''}" placeholder="0" /><span class="mono sub-lbl">ps</span></label>` : ''}
-          ${(ext1 !== 0 || (is2Port && ext2 !== 0)) ? `<button class="btn btn-xs ts-ext-reset" data-act="ts-ext-reset" title="Clear port extensions to 0 ps">0</button>` : ''}
-        </div>` : ''}
+        ${hasData ? buildPortExtHtml(c, is2Port, { isInspect: false }) : ''}
         <div class="ts-meta-grid">
           <input type="text" placeholder="Custom name" value="${escHtml(c.customName || '')}" class="rf-input ts-custom-name" />
           <label class="ts-style-wrap">
@@ -23501,38 +24049,50 @@ function renderCompList(callbacks) {
       const pIdx = einp.dataset.tsExt === '2' ? 2 : 1;
       const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
       let skipExtChg = false;
+      const applyPs = (c, ps) => {
+        c[pKey] = ps;
+        if (pIdx === 1 && c.portExtLinked && c.tsData && c.tsData.ports === 2) c.portExt2Ps = ps;
+      };
       einp.addEventListener('input', () => {
         if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
         const c = getComps().find(x => x.id === id);
         if (!c) return;
         const raw = einp.value.trim();
         if (!raw) {
-          c[pKey] = 0;
+          applyPs(c, 0);
           einp.classList.remove('input-invalid');
           onUpdateAll(false);
           return;
         }
         const ev = evalMathExpr(raw);
-        if (!ev.ok || Math.abs(ev.value) > 50000) return;
+        if (!ev.ok) return;
+        const ps = portExtDisplayToPs(ev.value, c.portExtMode || 'ps', c.portExtEr || 1, getFreqHz());
+        if (!Number.isFinite(ps) || Math.abs(ps) > 50000) return;
         einp.classList.remove('input-invalid');
-        c[pKey] = ev.value;
+        applyPs(c, ps);
         onUpdateAll(false);
       });
       const commitExt = () => {
         if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
         const c = getComps().find(x => x.id === id);
         if (!c) return;
+        const mode = c.portExtMode || 'ps';
+        const er = c.portExtEr || 1;
+        const f0Hz = getFreqHz();
+        const uLbl = mode === 'deg' ? '°@f₀' : mode;
+        const maxAbs = Math.max(50000, Math.abs(portExtPsToDisplay(50000, mode, er, f0Hz)));
         evalFieldExpr(einp, {
-          label: `Port ${pIdx} Extension (ps)`,
-          min: -50000,
-          max: 50000,
+          label: `Port ${pIdx} Extension (${uLbl})`,
+          min: -maxAbs,
+          max: maxAbs,
           allowEmpty: true,
           emptyVal: 0,
-          getPrev: () => (Number(c[pKey]) ? Number(c[pKey]) : ''),
-          format: v => (Number(v) ? String(Number(Number(v).toPrecision(7))) : ''),
+          getPrev: () => fmtPortExtDisp(c[pKey], mode, er, f0Hz),
+          format: v => (Number(v) ? String(Number(Number(v).toPrecision(6))) : ''),
           showToastFn: onShowToast,
           onValid: (v) => {
-            c[pKey] = Number(v) || 0;
+            const ps = portExtDisplayToPs(Number(v) || 0, mode, er, f0Hz);
+            applyPs(c, Math.max(-50000, Math.min(50000, ps)));
             onPushHistory(true);
             onUpdateAll(true);
           }
@@ -23544,6 +24104,50 @@ function renderCompList(callbacks) {
       einp.addEventListener('change', () => {
         if (skipExtChg) { skipExtChg = false; return; }
         commitExt();
+      });
+    });
+    cardEl.querySelectorAll('[data-ts-ext-mode]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
+        const c = getComps().find(x => x.id === id);
+        if (!c) return;
+        c.portExtMode = ['ps', 'mm', 'deg'].includes(sel.value) ? sel.value : 'ps';
+        onPushHistory(true);
+        onUpdateAll(true);
+      });
+    });
+    cardEl.querySelectorAll('[data-ts-ext-link]').forEach(chk => {
+      chk.addEventListener('change', () => {
+        if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
+        const c = getComps().find(x => x.id === id);
+        if (!c) return;
+        c.portExtLinked = chk.checked;
+        if (c.portExtLinked) {
+          c.portExt2Ps = c.portExt1Ps;
+          c.portExtLoss2 = c.portExtLoss1;
+        }
+        onPushHistory(true);
+        onUpdateAll(true);
+      });
+    });
+    cardEl.querySelectorAll('[data-ts-ext-opt]').forEach(oinp => {
+      const optKey = oinp.dataset.tsExtOpt;
+      oinp.addEventListener('change', () => {
+        if (isCircuitLocked) { onShowToast('Circuit is locked — click 🔒 to unlock'); onUpdateAll(true); return; }
+        const c = getComps().find(x => x.id === id);
+        if (!c) return;
+        const raw = oinp.value.trim();
+        const ev = raw ? evalMathExpr(raw) : { ok: true, value: optKey === 'er' ? 1 : 0 };
+        if (!ev.ok) { onUpdateAll(true); return; }
+        if (optKey === 'er') c.portExtEr = Math.max(1, Math.min(100, ev.value));
+        else if (optKey === 'loss1') {
+          c.portExtLoss1 = Math.max(-40, Math.min(40, ev.value));
+          if (c.portExtLinked && c.tsData && c.tsData.ports === 2) c.portExtLoss2 = c.portExtLoss1;
+        } else if (optKey === 'loss2') {
+          c.portExtLoss2 = Math.max(-40, Math.min(40, ev.value));
+        }
+        onPushHistory(true);
+        onUpdateAll(true);
       });
     });
 
@@ -23639,9 +24243,42 @@ function renderCompList(callbacks) {
           if (c) {
             c.portExt1Ps = 0;
             c.portExt2Ps = 0;
+            c.portExtLoss1 = 0;
+            c.portExtLoss2 = 0;
             onPushHistory(true);
             onUpdateAll(true);
-            onShowToast('Port extensions reset to 0 ps');
+            onShowToast('Port extensions & loss reset');
+          }
+        } else if (act === 'ts-ext-neg') {
+          const c = getComps().find(x => x.id === id);
+          if (c) {
+            c.portExt1Ps = -(Number(c.portExt1Ps) || 0);
+            c.portExt2Ps = -(Number(c.portExt2Ps) || 0);
+            onPushHistory(true);
+            onUpdateAll(true);
+          }
+        } else if (act === 'ts-ext-more') {
+          const c = getComps().find(x => x.id === id);
+          if (c) {
+            c.portExtOpen = !c.portExtOpen;
+            onUpdateAll(true);
+          }
+        } else if (act === 'ts-ext-auto') {
+          const c = getComps().find(x => x.id === id);
+          if (c && c.tsData) {
+            const p1 = estimateAutoPortExtPs(c.tsData, c.flipped ? 2 : 1);
+            const p2 = c.tsData.ports === 2 ? estimateAutoPortExtPs(c.tsData, c.flipped ? 1 : 2) : null;
+            if (p1 === null) {
+              onShowToast('Auto-delay needs ≥2 valid reflection points');
+            } else {
+              c.portExt1Ps = p1;
+              if (c.tsData.ports === 2) {
+                c.portExt2Ps = c.portExtLinked ? p1 : (p2 !== null ? p2 : p1);
+              }
+              onPushHistory(true);
+              onUpdateAll(true);
+              onShowToast(`Auto delay: P1 ${p1} ps${c.tsData.ports === 2 ? `, P2 ${c.portExt2Ps} ps` : ''}`);
+            }
           }
         }
         else if (act === 'drawer') onToggleDrawer(id, btn.dataset.key);
@@ -23815,12 +24452,7 @@ function renderInspectGrid(callbacks) {
         <span>${escHtml(spanTxt)}</span>
         <span class="muted">${ptsTxt}</span>
       </div>
-      <div class="ts-ext-row inspect-ext-row" title="Port Extension / De-embedding delay (+ps removes electrical delay toward DUT, −ps adds line delay)">
-        <span class="sub-lbl">Ext</span>
-        <label class="ts-ext-fld"><span class="mono sub-lbl">P1</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr inspect-ext-inp" data-iext="1" data-ikey="${k}" value="${ext1 !== 0 ? ext1 : ''}" placeholder="0" /><span class="mono sub-lbl">ps</span></label>
-        ${is2P ? `<label class="ts-ext-fld"><span class="mono sub-lbl">P2</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="rf-input rf-num-expr inspect-ext-inp" data-iext="2" data-ikey="${k}" value="${ext2 !== 0 ? ext2 : ''}" placeholder="0" /><span class="mono sub-lbl">ps</span></label>` : ''}
-        ${(ext1 !== 0 || (is2P && ext2 !== 0)) ? `<button class="btn btn-xs ts-ext-reset" data-iact="ext-reset" data-ikey="${k}" title="Clear port extensions to 0 ps">0</button>` : ''}
-      </div>
+      ${buildPortExtHtml(comp, is2P, { isInspect: true, key: k })}
       <div class="inspect-card-foot">
         <div class="inline-grp">
           <label class="icon-btn btn-mini" style="cursor:pointer;" title="Replace Touchstone File">
@@ -23995,33 +24627,54 @@ function renderInspectGrid(callbacks) {
     let skipExt = false;
     einp.addEventListener('click', (e) => e.stopPropagation());
     einp.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const makePatch = (comp, ps) => {
+      const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
+      const patch = { [pKey]: ps };
+      if (pIdx === 1 && comp && comp.portExtLinked && comp.tsData && comp.tsData.ports === 2) {
+        patch.portExt2Ps = ps;
+      }
+      return patch;
+    };
     einp.addEventListener('input', () => {
       if (!onUpdateInspectPortExt) return;
+      const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+      if (!comp) return;
       const raw = einp.value.trim();
       if (!raw) {
         einp.classList.remove('input-invalid');
-        onUpdateInspectPortExt(k, pIdx, 0, false);
+        onUpdateInspectPortExt(k, 'patch', makePatch(comp, 0), false);
         return;
       }
       const ev = evalMathExpr(raw);
-      if (!ev.ok || Math.abs(ev.value) > 50000) return;
+      if (!ev.ok) return;
+      const ps = portExtDisplayToPs(ev.value, comp.portExtMode || 'ps', comp.portExtEr || 1, getFreqHz());
+      if (!Number.isFinite(ps) || Math.abs(ps) > 50000) return;
       einp.classList.remove('input-invalid');
-      onUpdateInspectPortExt(k, pIdx, ev.value, false);
+      onUpdateInspectPortExt(k, 'patch', makePatch(comp, ps), false);
     });
     const commitExt = () => {
       if (!onUpdateInspectPortExt) return;
       const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+      if (!comp) return;
       const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
+      const mode = comp.portExtMode || 'ps';
+      const er = comp.portExtEr || 1;
+      const f0Hz = getFreqHz();
+      const uLbl = mode === 'deg' ? '°@f₀' : mode;
+      const maxAbs = Math.max(50000, Math.abs(portExtPsToDisplay(50000, mode, er, f0Hz)));
       evalFieldExpr(einp, {
-        label: `Port ${pIdx} Extension (ps)`,
-        min: -50000,
-        max: 50000,
+        label: `Port ${pIdx} Extension (${uLbl})`,
+        min: -maxAbs,
+        max: maxAbs,
         allowEmpty: true,
         emptyVal: 0,
-        getPrev: () => (comp && Number(comp[pKey]) ? Number(comp[pKey]) : ''),
-        format: v => (Number(v) ? String(Number(Number(v).toPrecision(7))) : ''),
+        getPrev: () => fmtPortExtDisp(comp[pKey], mode, er, f0Hz),
+        format: v => (Number(v) ? String(Number(Number(v).toPrecision(6))) : ''),
         showToastFn: onShowToast,
-        onValid: (v) => onUpdateInspectPortExt(k, pIdx, Number(v) || 0, true)
+        onValid: (v) => {
+          const ps = Math.max(-50000, Math.min(50000, portExtDisplayToPs(Number(v) || 0, mode, er, f0Hz)));
+          onUpdateInspectPortExt(k, 'patch', makePatch(comp, ps), true);
+        }
       });
     };
     einp.addEventListener('keydown', (e) => {
@@ -24030,6 +24683,58 @@ function renderInspectGrid(callbacks) {
     einp.addEventListener('change', () => {
       if (skipExt) { skipExt = false; return; }
       commitExt();
+    });
+  });
+
+  gridEl.querySelectorAll('[data-iext-mode]').forEach(sel => {
+    const k = sel.dataset.ikey;
+    sel.addEventListener('click', (e) => e.stopPropagation());
+    sel.addEventListener('pointerdown', (e) => e.stopPropagation());
+    sel.addEventListener('change', () => {
+      if (!onUpdateInspectPortExt) return;
+      const nextMode = ['ps', 'mm', 'deg'].includes(sel.value) ? sel.value : 'ps';
+      onUpdateInspectPortExt(k, 'patch', { portExtMode: nextMode }, true);
+    });
+  });
+
+  gridEl.querySelectorAll('[data-iext-link]').forEach(chk => {
+    const k = chk.dataset.ikey;
+    chk.addEventListener('click', (e) => e.stopPropagation());
+    chk.addEventListener('pointerdown', (e) => e.stopPropagation());
+    chk.addEventListener('change', () => {
+      if (!onUpdateInspectPortExt) return;
+      const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+      if (!comp) return;
+      const patch = { portExtLinked: chk.checked };
+      if (chk.checked) {
+        patch.portExt2Ps = Number(comp.portExt1Ps) || 0;
+        patch.portExtLoss2 = Number(comp.portExtLoss1) || 0;
+      }
+      onUpdateInspectPortExt(k, 'patch', patch, true);
+    });
+  });
+
+  gridEl.querySelectorAll('[data-iext-opt]').forEach(oinp => {
+    const k = oinp.dataset.ikey;
+    const optKey = oinp.dataset.iextOpt;
+    oinp.addEventListener('click', (e) => e.stopPropagation());
+    oinp.addEventListener('pointerdown', (e) => e.stopPropagation());
+    oinp.addEventListener('change', () => {
+      if (!onUpdateInspectPortExt) return;
+      const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+      if (!comp) return;
+      const raw = oinp.value.trim();
+      const ev = raw ? evalMathExpr(raw) : { ok: true, value: optKey === 'er' ? 1 : 0 };
+      if (!ev.ok) { onUpdateInspectPortExt(k, 'patch', {}, true); return; }
+      const patch = {};
+      if (optKey === 'er') patch.portExtEr = Math.max(1, Math.min(100, ev.value));
+      else if (optKey === 'loss1') {
+        patch.portExtLoss1 = Math.max(-40, Math.min(40, ev.value));
+        if (comp.portExtLinked && comp.tsData && comp.tsData.ports === 2) patch.portExtLoss2 = patch.portExtLoss1;
+      } else if (optKey === 'loss2') {
+        patch.portExtLoss2 = Math.max(-40, Math.min(40, ev.value));
+      }
+      onUpdateInspectPortExt(k, 'patch', patch, true);
     });
   });
 
@@ -24047,9 +24752,35 @@ function renderInspectGrid(callbacks) {
       else if (act === 'export-ts' && onExportTS) onExportTS(k);
       else if (act === 'ports' && onOpenInspectPorts) onOpenInspectPorts(k);
       else if (act === 'ext-reset' && onUpdateInspectPortExt) {
-        onUpdateInspectPortExt(k, 1, 0, false);
-        onUpdateInspectPortExt(k, 2, 0, true);
-        if (onShowToast) onShowToast(`Slot ${k}: Port extensions reset to 0 ps`);
+        onUpdateInspectPortExt(k, 'patch', { portExt1Ps: 0, portExt2Ps: 0, portExtLoss1: 0, portExtLoss2: 0 }, true);
+        if (onShowToast) onShowToast(`Slot ${k}: Port extensions & loss reset`);
+      } else if (act === 'ext-neg' && onUpdateInspectPortExt) {
+        const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+        if (comp) {
+          onUpdateInspectPortExt(k, 'patch', {
+            portExt1Ps: -(Number(comp.portExt1Ps) || 0),
+            portExt2Ps: -(Number(comp.portExt2Ps) || 0)
+          }, true);
+        }
+      } else if (act === 'ext-more' && onUpdateInspectPortExt) {
+        const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+        if (comp) onUpdateInspectPortExt(k, 'patch', { portExtOpen: !comp.portExtOpen }, true);
+      } else if (act === 'ext-auto' && onUpdateInspectPortExt) {
+        const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
+        if (comp && comp.tsData) {
+          const p1 = estimateAutoPortExtPs(comp.tsData, comp.flipped ? 2 : 1);
+          const p2 = comp.tsData.ports === 2 ? estimateAutoPortExtPs(comp.tsData, comp.flipped ? 1 : 2) : null;
+          if (p1 === null) {
+            if (onShowToast) onShowToast('Auto-delay needs ≥2 valid reflection points');
+          } else {
+            const patch = { portExt1Ps: p1 };
+            if (comp.tsData.ports === 2) {
+              patch.portExt2Ps = comp.portExtLinked ? p1 : (p2 !== null ? p2 : p1);
+            }
+            onUpdateInspectPortExt(k, 'patch', patch, true);
+            if (onShowToast) onShowToast(`Slot ${k} Auto delay: P1 ${p1} ps${comp.tsData.ports === 2 ? `, P2 ${patch.portExt2Ps} ps` : ''}`);
+          }
+        }
       }
     });
   });
@@ -25707,7 +26438,6 @@ const INFO_DOCS = {
     html: `<div class="about-card">
         <div class="about-title">SmithLab <span class="badge badge-kuro mono">v0.1</span></div>
         <div class="about-meta">© 2026 Otto Nilsson</div>
-        <div class="about-meta"><a href="mailto:otto.nilsson@gmail.com" style="color:inherit;text-decoration:none;">otto.nilsson@gmail.com</a></div>
         <p>Interactive RF Smith Chart, multi-plot S-parameter viewer, analytical circuit generator, circuit designer, and Touchstone (SnP) analyzer.</p>
       </div>
       <div class="ref-section">
@@ -27542,7 +28272,6 @@ function uiRenderGenSolutionsList() {
     });
   });
 }
-
 function uiRunGeneratorSynthesis(applyToPreview = true) {
   uiClampGenCfgForUiMode();
   const cfg = uiGetGenCfg();
@@ -28303,7 +29032,6 @@ function uiRenderGenSpecForm() {
     });
   });
 }
-
 function uiHandleGenCopyAction(act = 'open') {
   if (!uiGenSelectedSol) {
     showToast('Select a synthesized circuit first');
@@ -29438,7 +30166,11 @@ function renderBandsList() {
   });
 }
 
-// ==================== MULTI-PLOT SLOT CONTROLLERS (0..3) ====================
+// ==================== MULTI-PLOT SLOT CONTROLLERS (0..5) ====================
+let expandedSlotIdx = null;
+const ICON_EXPAND_PLOT = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+const ICON_SHRINK_PLOT = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+
 const slotRuntime = [0, 1, 2, 3, 4, 5].map(idx => {
   const canvas = document.getElementById(`plot-canvas-${idx}`);
   const ctx = canvas.getContext('2d');
@@ -29449,6 +30181,7 @@ const slotRuntime = [0, 1, 2, 3, 4, 5].map(idx => {
     hdrEl: document.getElementById(`slot-hdr-${idx}`),
     titleEl: document.getElementById(`slot-title-${idx}`),
     spanEl: document.getElementById(`slot-span-${idx}`),
+    expandEl: document.getElementById(`slot-expand-${idx}`),
     canvas,
     ctx,
     hoverEl,
@@ -30526,7 +31259,10 @@ function updateReadouts(netA, overlayNet, overlayKey = null, overlayMeta = null,
   }
   if (state.targets.qEnabled) tParts.push(`Q ≤ ${state.targets.qVal}`);
   if (state.targets.refEnabled) tParts.push(`Ref ${state.targets.refRe}${state.targets.refIm < 0 ? '−' : '+'}j${Math.abs(state.targets.refIm)} Ω`);
-  if (state.targets.lMatchZones) tParts.push('L-Zones');
+  if (state.targets.lMatchZones) {
+    const zm = state.targets.lMatchZoneMode || 'yinyang';
+    tParts.push(zm === 'rg' ? 'r/g Zones' : (zm === 'both' ? '4-Zone Map' : 'L/C Zones'));
+  }
   const activeRegCnt = Array.isArray(state.targets.regions) ? state.targets.regions.filter(r => r && r.enabled !== false).length : 0;
   if (activeRegCnt > 0) tParts.push(`${activeRegCnt} region${activeRegCnt > 1 ? 's' : ''}`);
   document.getElementById('sum-targets').textContent = tParts.length ? tParts.join(' · ') : 'Off';
@@ -30659,15 +31395,23 @@ function syncUIStates() {
 
   // Multi-Plot Layout & Split Drag Handles
   const n = getEffectiveSlotCount();
+  if (n <= 1 || (expandedSlotIdx !== null && expandedSlotIdx >= n)) {
+    expandedSlotIdx = null;
+  }
+  const isExpanded = expandedSlotIdx !== null;
   const isVert2 = n === 2 && state.splitDir === 'vertical';
   const viz = document.getElementById('viz-container');
-  viz.className = `layout-${n}`;
-  if (n === 2) viz.classList.add(isVert2 ? 'split-vertical' : 'split-horizontal');
+  if (isExpanded) {
+    viz.className = 'layout-1 slot-expanded';
+  } else {
+    viz.className = `layout-${n}`;
+    if (n === 2) viz.classList.add(isVert2 ? 'split-vertical' : 'split-horizontal');
+  }
 
   const colHandle = document.getElementById('plot-split-col');
   const rowHandle = document.getElementById('plot-split-row');
-  if (colHandle) colHandle.classList.toggle('hidden', !((n === 2 && !isVert2) || n === 3 || n === 4));
-  if (rowHandle) rowHandle.classList.toggle('hidden', !((n === 2 && isVert2) || n === 3 || n === 4));
+  if (colHandle) colHandle.classList.toggle('hidden', isExpanded || !((n === 2 && !isVert2) || n === 3 || n === 4));
+  if (rowHandle) rowHandle.classList.toggle('hidden', isExpanded || !((n === 2 && isVert2) || n === 3 || n === 4));
 
   const { fS, fE } = getSpan();
   const spanStr = fmtFreqSpan(fS, fE, state.freqUnitPref);
@@ -30675,8 +31419,20 @@ function syncUIStates() {
   for (let i = 0; i < 6; i++) {
     const sr = slotRuntime[i];
     const cfg = getDisplaySlotConfig(i);
-    const visible = i < n;
+    const visible = isExpanded ? (i === expandedSlotIdx) : (i < n);
     sr.slotEl.classList.toggle('hidden', !visible);
+    if (sr.expandEl) {
+      if (n > 1 && visible) {
+        sr.expandEl.classList.remove('hidden');
+        sr.expandEl.classList.toggle('active', isExpanded);
+        sr.expandEl.innerHTML = isExpanded ? ICON_SHRINK_PLOT : ICON_EXPAND_PLOT;
+        sr.expandEl.title = isExpanded ? 'Restore multi-plot view' : 'Expand plot to fill view';
+        sr.expandEl.setAttribute('aria-label', isExpanded ? 'Restore multi-plot view' : 'Expand plot');
+      } else {
+        sr.expandEl.classList.add('hidden');
+        sr.expandEl.classList.remove('active');
+      }
+    }
     if (!visible || !cfg) continue;
 
     const slotW = sr.slotEl.clientWidth || sr.geom.w || 300;
@@ -30889,6 +31645,11 @@ function syncInputs() {
   if (refIm) refIm.value = Number.isFinite(state.targets.refIm) ? state.targets.refIm : 0;
   const lzChk = document.getElementById('chk-target-lzones');
   if (lzChk) lzChk.checked = Boolean(state.targets.lMatchZones);
+  const lzSel = document.getElementById('sel-target-lzone-mode');
+  if (lzSel) {
+    lzSel.value = ['yinyang', 'rg', 'both'].includes(state.targets.lMatchZoneMode) ? state.targets.lMatchZoneMode : 'yinyang';
+    lzSel.style.opacity = state.targets.lMatchZones ? '1' : '0.6';
+  }
   document.getElementById('chk-sweep').checked = state.sweepEnabled;
   const roSwCard = document.getElementById('ro-sweep-card');
   if (roSwCard) roSwCard.classList.toggle('active', Boolean(state.sweepEnabled));
@@ -30915,19 +31676,57 @@ function addTargetRegion(kind = 'target') {
   if (!state.targets) state.targets = {};
   if (!Array.isArray(state.targets.regions)) state.targets.regions = [];
   const { fS, fE } = getSpan();
-  const fStartMHz = Math.max(0.001, Number((fS / 1e6).toPrecision(5)));
-  const fStopMHz = Math.max(fStartMHz + 0.001, Number((fE / 1e6).toPrecision(5)));
-  const id = Date.now() + Math.floor(Math.random() * 1000);
+  const span = Math.max(1e3, fE - fS);
   const isForb = kind === 'forbidden';
+  const nVis = getEffectiveSlotCount();
+  let firstRect = null;
+  for (let i = 0; i < nVis; i++) {
+    if (expandedSlotIdx !== null && i !== expandedSlotIdx) continue;
+    const cfg = getDisplaySlotConfig(i);
+    if (cfg && cfg.kind === 'rect') { firstRect = cfg; break; }
+  }
+  const hasRect = Boolean(firstRect);
+  let metric = 's21';
+  if (firstRect && firstRect.rectMetric) {
+    const rm = firstRect.rectMetric;
+    if (rm === 'gain') metric = 's21';
+    else if (rm === 's22') metric = 's22db';
+    else if (['s21', 's11db', 'rl', 'vswr', 's22db', 's12db'].includes(rm)) metric = rm;
+  }
+  let op = 'ge';
+  let val = -3;
+  if (hasRect) {
+    if (metric === 's21' || metric === 's12db') {
+      op = 'ge';
+      val = isForb ? -20 : -3;
+    } else if (metric === 's11db' || metric === 's22db') {
+      op = isForb ? 'ge' : 'le';
+      val = -10;
+    } else if (metric === 'rl') {
+      op = isForb ? 'le' : 'ge';
+      val = 10;
+    } else if (metric === 'vswr') {
+      op = isForb ? 'ge' : 'le';
+      val = 2;
+    }
+  } else {
+    op = isForb ? 'le' : 'ge';
+    val = 10;
+  }
+  const rFS = isForb ? (fS + span * 0.65) : (fS + span * 0.25);
+  const rFE = isForb ? fE : (fS + span * 0.75);
+  const fStartMHz = Math.max(0.001, Number((rFS / 1e6).toPrecision(5)));
+  const fStopMHz = Math.max(fStartMHz + 0.001, Number((rFE / 1e6).toPrecision(5)));
+  const id = Date.now() + Math.floor(Math.random() * 1000);
   state.targets.regions.push({
     id,
     kind: isForb ? 'forbidden' : 'target',
-    scope: 'rect',
-    metric: 's21',
+    scope: hasRect ? 'rect' : 'smith',
+    metric,
     fStartMHz,
     fStopMHz,
-    op: isForb ? 'le' : 'ge',
-    val: isForb ? -30 : -3,
+    op,
+    val,
     smithType: 'rl',
     enabled: true,
     label: ''
@@ -30947,30 +31746,42 @@ function renderTargetRegions() {
   }
   host.innerHTML = regs.map((r, idx) => {
     const isForb = r.kind === 'forbidden';
+    const isSmith = r.scope === 'smith';
     const kindCls = isForb ? 'region-badge-forbidden' : 'region-badge-target';
     const kindTxt = isForb ? 'Keep-out' : 'Target';
-    const bodyHtml = `<select class="rf-select region-sel" data-reg-f="metric" data-reg-i="${idx}">
-        <option value="s21" ${r.metric === 's21' ? 'selected' : ''}>|S₂₁| (dB)</option>
-        <option value="s11db" ${r.metric === 's11db' ? 'selected' : ''}>|S₁₁| (dB)</option>
-        <option value="rl" ${r.metric === 'rl' ? 'selected' : ''}>RL (dB)</option>
-        <option value="vswr" ${r.metric === 'vswr' ? 'selected' : ''}>VSWR</option>
-        <option value="s22db" ${r.metric === 's22db' ? 'selected' : ''}>|S₂₂| (dB)</option>
-        <option value="s12db" ${r.metric === 's12db' ? 'selected' : ''}>|S₁₂| (dB)</option>
-      </select>
-      <select class="rf-select region-sel" data-reg-f="op" data-reg-i="${idx}">
-        <option value="ge" ${r.op !== 'le' ? 'selected' : ''}>≥</option>
-        <option value="le" ${r.op === 'le' ? 'selected' : ''}>≤</option>
-      </select>
-      <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="val" data-reg-i="${idx}" value="${Number(r.val)}" title="Threshold value" />
-      <span class="mono sub-lbl">MHz:</span>
-      <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="fStartMHz" data-reg-i="${idx}" value="${Number(r.fStartMHz)}" title="Start (MHz)" />
-      <span class="mono sub-lbl">–</span>
-      <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="fStopMHz" data-reg-i="${idx}" value="${Number(r.fStopMHz)}" title="Stop (MHz)" />`;
+    const bodyHtml = isSmith
+      ? `<select class="rf-select region-sel" data-reg-f="smithType" data-reg-i="${idx}">
+          <option value="rl" ${r.smithType === 'rl' ? 'selected' : ''}>RL (dB)</option>
+          <option value="vswr" ${r.smithType === 'vswr' ? 'selected' : ''}>VSWR</option>
+          <option value="q" ${r.smithType === 'q' ? 'selected' : ''}>Max Q</option>
+        </select>
+        <span class="mono sub-lbl">${r.smithType === 'rl' ? (isForb ? '≤' : '≥') : (isForb ? '≥' : '≤')}</span>
+        <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="val" data-reg-i="${idx}" value="${Number(r.val)}" title="Threshold value" />`
+      : `<select class="rf-select region-sel" data-reg-f="metric" data-reg-i="${idx}">
+          <option value="s21" ${r.metric === 's21' ? 'selected' : ''}>|S₂₁| (dB)</option>
+          <option value="s11db" ${r.metric === 's11db' ? 'selected' : ''}>|S₁₁| (dB)</option>
+          <option value="rl" ${r.metric === 'rl' ? 'selected' : ''}>RL (dB)</option>
+          <option value="vswr" ${r.metric === 'vswr' ? 'selected' : ''}>VSWR</option>
+          <option value="s22db" ${r.metric === 's22db' ? 'selected' : ''}>|S₂₂| (dB)</option>
+          <option value="s12db" ${r.metric === 's12db' ? 'selected' : ''}>|S₁₂| (dB)</option>
+        </select>
+        <select class="rf-select region-sel" data-reg-f="op" data-reg-i="${idx}">
+          <option value="ge" ${r.op !== 'le' ? 'selected' : ''}>≥</option>
+          <option value="le" ${r.op === 'le' ? 'selected' : ''}>≤</option>
+        </select>
+        <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="val" data-reg-i="${idx}" value="${Number(r.val)}" title="Threshold value" />
+        <span class="mono sub-lbl">MHz:</span>
+        <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="fStartMHz" data-reg-i="${idx}" value="${Number(r.fStartMHz)}" title="Start (MHz)" />
+        <span class="mono sub-lbl">–</span>
+        <input type="text" inputmode="decimal" class="rf-input rf-num-expr region-val-inp" data-reg-f="fStopMHz" data-reg-i="${idx}" value="${Number(r.fStopMHz)}" title="Stop (MHz)" />`;
     return `<div class="region-row ${r.enabled === false ? 'muted' : ''}">
       <div class="region-row-top">
         <input type="checkbox" class="chk-blue" data-reg-f="enabled" data-reg-i="${idx}" ${r.enabled !== false ? 'checked' : ''} title="Enable mask" />
         <button type="button" class="region-kind-btn ${kindCls}" data-reg-act="toggle-kind" data-reg-i="${idx}" title="Toggle Target / Keep-out">${kindTxt}</button>
-        <span class="mono sub-lbl" style="margin-left:auto;">Rect Mask</span>
+        <select class="rf-select region-sel" data-reg-f="scope" data-reg-i="${idx}" style="margin-left:auto;" title="Plot target scope">
+          <option value="rect" ${!isSmith ? 'selected' : ''}>Rect</option>
+          <option value="smith" ${isSmith ? 'selected' : ''}>Smith</option>
+        </select>
         <button type="button" class="icon-btn btn-mini btn-del-dark region-del-btn" data-reg-act="del" data-reg-i="${idx}" title="Remove mask">×</button>
       </div>
       <div class="region-row-bot">${bodyHtml}</div>
@@ -31000,6 +31811,18 @@ function renderTargetRegions() {
       if (!r) return;
       if (f === 'enabled') {
         r.enabled = el.checked;
+        renderTargetRegions();
+      } else if (f === 'scope') {
+        r.scope = el.value === 'smith' ? 'smith' : 'rect';
+        if (r.scope === 'smith') {
+          if (!['rl', 'vswr', 'q'].includes(r.smithType)) r.smithType = 'rl';
+          if (!(Number(r.val) > 0)) r.val = r.smithType === 'rl' ? 10 : 2;
+        }
+        renderTargetRegions();
+      } else if (f === 'smithType') {
+        r.smithType = ['rl', 'vswr', 'q'].includes(el.value) ? el.value : 'rl';
+        if (r.smithType === 'rl' && Number(r.val) < 3) r.val = 10;
+        else if ((r.smithType === 'vswr' || r.smithType === 'q') && Number(r.val) > 6) r.val = 2;
         renderTargetRegions();
       } else if (f === 'metric' || f === 'op') {
         r[f] = el.value;
@@ -31809,8 +32632,12 @@ const inspectCallbacks = {
   onUpdateInspectPortExt: (k, pIdx, val, commit) => {
     const comp = (getComps(k) || []).find(c => c.type === 'touchstone' && c.tsData);
     if (!comp) return;
-    const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
-    comp[pKey] = Number(val) || 0;
+    if (pIdx === 'patch' && val && typeof val === 'object') {
+      Object.assign(comp, val);
+    } else {
+      const pKey = pIdx === 2 ? 'portExt2Ps' : 'portExt1Ps';
+      comp[pKey] = Number(val) || 0;
+    }
     if (commit) {
       commitHistory(true);
       updateAll(true);
@@ -31849,6 +32676,7 @@ function updateAll(rebuildList = false, fastMarkerOnly = false) {
 
   const n = getEffectiveSlotCount();
   for (let i = 0; i < n; i++) {
+    if (expandedSlotIdx !== null && i !== expandedSlotIdx) continue;
     renderSlot(slotRuntime[i], fHz, cacheNet);
   }
 
@@ -32303,6 +33131,7 @@ document.querySelectorAll('[data-ws]').forEach(btn => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.ws;
     if (switchWorkspace(target)) {
+      expandedSlotIdx = null;
       closeAllPopovers();
       if (target === 'generate') {
         initGenerateWorkspaceView();
@@ -32404,14 +33233,18 @@ function openActiveCircuitInTuner() {
     showToast('Add components first to tune in Generator');
     return;
   }
+  const srcKey = state.activeCircuit || 'A';
+  closeAllPopovers();
+  switchWorkspace('generate');
   const cfg = uiGetGenCfg();
   cfg.category = 'tune';
-  cfg.tuneSourceCircuit = state.activeCircuit || 'A';
-  switchWorkspace('generate');
+  cfg.tuneSourceCircuit = srcKey;
   syncInputs();
   syncGenControls();
-  uiRunGeneratorSynthesis(false);
+  uiRunGeneratorSynthesis(true);
+  commitHistory(true);
   updateAll(true);
+  setTimeout(resizeAll, 20);
 }
 
 bindSplitMenu('btn-net-clone-menu', 'menu-net-clone', 'data-clone-act', (act) => {
@@ -33259,11 +34092,22 @@ document.querySelectorAll('[data-lock-scope]').forEach(scope => {
 
 document.querySelectorAll('[data-plot-layout]').forEach(btn => {
   btn.addEventListener('click', () => {
+    expandedSlotIdx = null;
     state.plotLayout = btn.dataset.plotLayout;
     syncLegacyAliases();
     saveStorage();
     updateAll(false);
     setTimeout(resizeAll, 20);
+  });
+});
+document.querySelectorAll('[data-expand-slot]').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const idx = parseInt(btn.dataset.expandSlot, 10);
+    if (!Number.isFinite(idx)) return;
+    expandedSlotIdx = (expandedSlotIdx === idx) ? null : idx;
+    syncUIStates();
+    resizeAll();
   });
 });
 document.querySelectorAll('[data-split-dir]').forEach(btn => {
@@ -34148,6 +34992,7 @@ document.getElementById('btn-do-reset-layout').addEventListener('click', () => {
     'Reset plot layout, split ratios, zoom, and resizable pane sizes to defaults? Your circuits and Touchstone files are preserved.',
     () => {
       resetLayoutOnly();
+      expandedSlotIdx = null;
       document.documentElement.style.removeProperty('--top-pane-h');
       document.documentElement.style.removeProperty('--left-pane-w');
       applyPaneSizeVars();
@@ -34155,7 +35000,8 @@ document.getElementById('btn-do-reset-layout').addEventListener('click', () => {
       syncInputs();
       saveStorage();
       updateAll(true);
-      setTimeout(resizeAll, 20);
+      requestAnimationFrame(() => resizeAll());
+      setTimeout(resizeAll, 60);
       showToast('Reset plot layout & pane sizes');
     },
     { saveHint: false, okLabel: 'Reset Layout' }
@@ -34168,6 +35014,7 @@ document.getElementById('btn-do-reset-all').addEventListener('click', () => {
     'Reset all circuits, Touchstone files, plot layouts, and global settings back to factory defaults?',
     () => {
       resetState(); isDirty = false;
+      expandedSlotIdx = null;
       try { localStorage.removeItem(WELCOME_SEEN_KEY); } catch (_) {}
       document.documentElement.style.removeProperty('--top-pane-h');
       document.documentElement.style.removeProperty('--left-pane-w');
@@ -34186,7 +35033,8 @@ document.getElementById('btn-do-reset-all').addEventListener('click', () => {
       syncValueLocksUI();
       commitHistory(true);
       updateAll(true);
-      setTimeout(resizeAll, 20);
+      requestAnimationFrame(() => resizeAll());
+      setTimeout(resizeAll, 60);
       showToast('All settings & workspaces reset');
       setTimeout(() => openWelcomeModal(true), 80);
     },
@@ -34591,6 +35439,14 @@ if (lzChkEl) lzChkEl.addEventListener('change', (e) => {
   commitHistory(true);
   updateAll(false);
 });
+const lzSelEl = document.getElementById('sel-target-lzone-mode');
+if (lzSelEl) lzSelEl.addEventListener('change', (e) => {
+  state.targets.lMatchZoneMode = ['yinyang', 'rg', 'both'].includes(e.target.value) ? e.target.value : 'yinyang';
+  state.targets.lMatchZones = true;
+  syncInputs();
+  commitHistory(true);
+  updateAll(false);
+});
 bindExprField(document.getElementById('inp-target-ref-re'), {
   label: 'Ref R (Ω)',
   min: 0,
@@ -34835,6 +35691,21 @@ window.addEventListener('keydown', (e) => {
     const welM = document.getElementById('modal-welcome');
     if (welM && !welM.classList.contains('hidden')) {
       closeModal('modal-welcome');
+      return;
+    }
+    const fsEl = document.getElementById('fs-overlay');
+    const anyModalOpen = ['modal-add', 'modal-templates', 'modal-settings', 'modal-headings', 'modal-ts-table', 'modal-project', 'modal-export-ts', 'modal-snp-ports', 'modal-confirm', 'modal-png', 'modal-feedback', 'modal-welcome', 'modal-info'].some(id => {
+      const m = document.getElementById(id);
+      return m && !m.classList.contains('hidden');
+    });
+    const anyPopOpen = ['chart-popover', 'pane-popover', 'readout-popover', 'schem-popover', 'mode-popover'].some(id => {
+      const p = document.getElementById(id);
+      return p && !p.classList.contains('hidden');
+    });
+    if (expandedSlotIdx !== null && (!fsEl || fsEl.classList.contains('hidden')) && !anyModalOpen && !anyPopOpen) {
+      expandedSlotIdx = null;
+      syncUIStates();
+      resizeAll();
       return;
     }
     closeFullscreen();

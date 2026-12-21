@@ -252,12 +252,41 @@ export function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'da
   ctx.fillStyle = pal.surface;
   ctx.fill();
 
+  // Safe polyline arc/circle helpers to prevent iPadOS WebKit/CoreGraphics large-radius ctx.arc glitches
+  const traceArcPts = (acx, acy, ar, aStart, aEnd, moveFirst = true) => {
+    const da = aEnd - aStart;
+    const steps = Math.max(24, Math.min(96, Math.ceil((Math.abs(da) * ar) / 4)));
+    for (let i = 0; i <= steps; i++) {
+      const ang = aStart + (da * i) / steps;
+      const px = acx + Math.cos(ang) * ar;
+      const py = acy + Math.sin(ang) * ar;
+      if (i === 0 && moveFirst) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+  };
+
+  const traceSafeCircle = (ccx, ccy, rr, ccw = false) => {
+    if (rr <= 0) return;
+    if (rr <= 220) {
+      ctx.arc(ccx, ccy, rr, 0, Math.PI * 2, ccw);
+      return;
+    }
+    const steps = Math.max(48, Math.min(160, Math.ceil((2 * Math.PI * rr) / 6)));
+    for (let i = 0; i <= steps; i++) {
+      const ang = (ccw ? -1 : 1) * (Math.PI * 2 * i) / steps;
+      const px = ccx + Math.cos(ang) * rr;
+      const py = ccy + Math.sin(ang) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+
   // Grid helper for Smith Z / Y (Normal vs Fine ALWAYS differs visibly at EVERY zoom level)
   const drawG = (isY) => {
     const sign = isY ? -1 : 1;
     const rMain = [0.2, 0.5, 1, 2, 5];
     const xMain = [0.2, 0.5, 1, 2, 5];
-    const rMed = [0.1, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9, 1.1, 1.25, 1.4, 1.67, 2.5, 3.3, 4, 10];
     const rFineMid = [0.1, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9, 1.1, 1.25, 1.4, 1.67, 2.5, 3.3, 4, 10];
     const rFineUltra = [
       0.05, 0.1, 0.15, 0.25, 0.3, 0.35, 0.4, 0.45, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95,
@@ -271,63 +300,50 @@ export function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'da
     const cMaj = isY ? pal.yMaj : pal.zMaj;
     const cLbl = isY ? pal.yLbl : pal.zLbl;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, sR, 0, Math.PI * 2);
-    ctx.clip();
-
-    // Draw exact reactance/susceptance arc segment bounded to the unit circle (fixes iPad Firefox/WebKit huge-radius ctx.arc glitches)
-    const strokeReactArc = (v, strokeCol, lw) => {
-      const ar = (1 / Math.abs(v)) * sR;
-      const ax = cx + sign * sR;
-      const ay = cy - sign * (1 / v) * sR;
+    // Constant-r/g circles are mathematically 100% inside the unit circle — draw as polylines with no ctx.clip()/ctx.arc()
+    const strokeResCircle = (rcx, rcy, rr, strokeCol, lw) => {
+      const steps = Math.max(40, Math.min(128, Math.ceil((2 * Math.PI * rr) / 5)));
       ctx.beginPath();
-      if (ar <= 1400) {
-        ctx.arc(ax, ay, ar, 0, Math.PI * 2);
-      } else {
-        const g1x = sign, g1y = 0;
-        const denom = v * v + 1;
-        const g2x = sign * (v * v - 1) / denom;
-        const g2y = sign * (2 * v) / denom;
-        const p1x = cx + g1x * sR, p1y = cy - g1y * sR;
-        const p2x = cx + g2x * sR, p2y = cy - g2y * sR;
-        const a1 = Math.atan2(p1y - ay, p1x - ax);
-        let a2 = Math.atan2(p2y - ay, p2x - ax);
-        let da = a2 - a1;
-        while (da > Math.PI) da -= Math.PI * 2;
-        while (da < -Math.PI) da += Math.PI * 2;
-        const steps = 28;
-        for (let i = 0; i <= steps; i++) {
-          const ang = a1 + (da * i) / steps;
-          const px = ax + Math.cos(ang) * ar;
-          const py = ay + Math.sin(ang) * ar;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
+      for (let i = 0; i <= steps; i++) {
+        const ang = (Math.PI * 2 * i) / steps;
+        const px = rcx + Math.cos(ang) * rr;
+        const py = rcy + Math.sin(ang) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
+      ctx.closePath();
       ctx.strokeStyle = strokeCol;
       ctx.lineWidth = lw;
       ctx.stroke();
     };
 
+    // Exact bounded reactance/susceptance arc segment inside the unit circle (no ctx.clip()/ctx.arc())
+    const strokeReactArc = (v, strokeCol, lw) => {
+      const ar = (1 / Math.abs(v)) * sR;
+      const ax = cx + sign * sR;
+      const ay = cy - sign * (1 / v) * sR;
+      const p1x = cx + sign * sR;
+      const p1y = cy;
+      const a1 = Math.atan2(p1y - ay, p1x - ax);
+      const da = (v > 0 ? 1 : -1) * 2 * Math.atan(Math.abs(v));
+      ctx.beginPath();
+      traceArcPts(ax, ay, ar, a1, a1 + da, true);
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+    };
+
+    ctx.save();
     if (showFineCurves) {
       for (const r of fineList) {
-        ctx.beginPath();
-        ctx.arc(cx + sign * (r / (r + 1)) * sR, cy, (1 / (r + 1)) * sR, 0, Math.PI * 2);
-        ctx.strokeStyle = cFine;
-        ctx.lineWidth = 0.75;
-        ctx.stroke();
+        strokeResCircle(cx + sign * (r / (r + 1)) * sR, cy, (1 / (r + 1)) * sR, cFine, 0.75);
       }
       for (const x of fineList) {
         for (const sg of [1, -1]) strokeReactArc(sg * x, cFine, 0.75);
       }
     }
     for (const r of rMain) {
-      ctx.beginPath();
-      ctx.arc(cx + sign * (r / (r + 1)) * sR, cy, (1 / (r + 1)) * sR, 0, Math.PI * 2);
-      ctx.strokeStyle = r === 1 ? cMaj : cMin;
-      ctx.lineWidth = r === 1 ? 1.25 : 0.85;
-      ctx.stroke();
+      strokeResCircle(cx + sign * (r / (r + 1)) * sR, cy, (1 / (r + 1)) * sR, r === 1 ? cMaj : cMin, r === 1 ? 1.25 : 0.85);
     }
     for (const x of xMain) {
       for (const sg of [1, -1]) strokeReactArc(sg * x, x === 1 ? cMaj : cMin, x === 1 ? 1.15 : 0.8);
@@ -544,7 +560,7 @@ export function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'da
     ctx.setLineDash([5, 4]);
     for (const s of [1, -1]) {
       ctx.beginPath();
-      ctx.arc(cx, cy - s * (1 / Q) * sR, rad * sR, 0, Math.PI * 2);
+      traceSafeCircle(cx, cy - s * (1 / Q) * sR, rad * sR);
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -610,39 +626,181 @@ export function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'da
     }
   }
 
-  // Classic Smith Chart "Yin & Yang" L-Match Topology Zones (r = 1 and g = 1 circles)
+  // Smith Chart Matching Topology Zones: Yin-Yang (L-Match / C-Match), r=1 / g=1, or 4-Zone Map
   if (!isPolar && state.targets && state.targets.lMatchZones) {
+    const zMode = ['yinyang', 'rg', 'both'].includes(state.targets.lMatchZoneMode) ? state.targets.lMatchZoneMode : 'yinyang';
     const pR1 = g2c({ re: 0.5, im: 0 });
     const pG1 = g2c({ re: -0.5, im: 0 });
     const rHalf = 0.5 * sR;
-    // Soft teal r > 1 zone (Shunt element first)
+    const colAmberFill = isLight ? 'rgba(217, 119, 6, 0.085)' : 'rgba(232, 137, 72, 0.095)';
+    const colAmberStroke = isLight ? 'rgba(217, 119, 6, 0.58)' : 'rgba(232, 137, 72, 0.62)';
+    const colAmberTxt = isLight ? 'rgba(180, 83, 9, 0.90)' : 'rgba(240, 154, 92, 0.92)';
+    const colTealFill = isLight ? 'rgba(13, 148, 136, 0.085)' : 'rgba(79, 196, 173, 0.095)';
+    const colTealStroke = isLight ? 'rgba(13, 148, 136, 0.58)' : 'rgba(79, 196, 173, 0.62)';
+    const colTealTxt = isLight ? 'rgba(15, 118, 110, 0.90)' : 'rgba(122, 226, 206, 0.92)';
+    const colBlueFill = isLight ? 'rgba(37, 99, 235, 0.075)' : 'rgba(111, 168, 232, 0.09)';
+    const colBlueTxt = isLight ? 'rgba(29, 78, 216, 0.88)' : 'rgba(147, 197, 253, 0.92)';
+    const colVioletFill = isLight ? 'rgba(124, 58, 237, 0.075)' : 'rgba(188, 150, 234, 0.09)';
+    const colVioletTxt = isLight ? 'rgba(109, 40, 217, 0.88)' : 'rgba(212, 186, 246, 0.92)';
+
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(pR1.x, pR1.y, rHalf, 0, Math.PI * 2);
-    ctx.fillStyle = isLight ? 'rgba(13, 148, 136, 0.07)' : 'rgba(79, 196, 173, 0.08)';
-    ctx.fill();
-    ctx.strokeStyle = isLight ? 'rgba(13, 148, 136, 0.55)' : 'rgba(79, 196, 173, 0.58)';
-    ctx.lineWidth = 1.25;
-    ctx.setLineDash([4, 3]);
-    ctx.stroke();
-    // Soft amber g > 1 zone (Series element first)
-    ctx.beginPath();
-    ctx.arc(pG1.x, pG1.y, rHalf, 0, Math.PI * 2);
-    ctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.07)' : 'rgba(232, 137, 72, 0.08)';
-    ctx.fill();
-    ctx.strokeStyle = isLight ? 'rgba(217, 119, 6, 0.55)' : 'rgba(232, 137, 72, 0.58)';
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (sR >= 75) {
-      ctx.font = '600 9.5px -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = isLight ? 'rgba(15, 118, 110, 0.85)' : 'rgba(122, 226, 206, 0.85)';
-      ctx.fillText('r > 1', pR1.x, pR1.y - 6);
-      ctx.fillText('Shunt 1st', pR1.x, pR1.y + 6);
-      ctx.fillStyle = isLight ? 'rgba(180, 83, 9, 0.85)' : 'rgba(240, 154, 92, 0.88)';
-      ctx.fillText('g > 1', pG1.x, pG1.y - 6);
-      ctx.fillText('Series 1st', pG1.x, pG1.y + 6);
+    if (zMode === 'yinyang') {
+      // Cool Yin half (upper unit circle + g=1 upper excluded + r=1 lower included) — C-Match / HP (Ser C · Sh L)
+      ctx.beginPath();
+      traceArcPts(cx, cy, sR, 0, -Math.PI, true);
+      traceArcPts(pG1.x, pG1.y, rHalf, Math.PI, 2 * Math.PI, false);
+      traceArcPts(pR1.x, pR1.y, rHalf, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fillStyle = colTealFill;
+      ctx.fill();
+
+      // Warm Yang half (lower unit circle + g=1 upper included + r=1 lower excluded) — L-Match / LP (Ser L · Sh C)
+      ctx.beginPath();
+      traceArcPts(cx, cy, sR, 0, Math.PI, true);
+      traceArcPts(pG1.x, pG1.y, rHalf, Math.PI, 2 * Math.PI, false);
+      traceArcPts(pR1.x, pR1.y, rHalf, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fillStyle = colAmberFill;
+      ctx.fill();
+
+      // Dashed r=1 and g=1 reference circles
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      traceSafeCircle(pR1.x, pR1.y, rHalf);
+      ctx.strokeStyle = colTealStroke;
+      ctx.stroke();
+      ctx.beginPath();
+      traceSafeCircle(pG1.x, pG1.y, rHalf);
+      ctx.strokeStyle = colAmberStroke;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Solid S-curve dividing L-Match and C-Match halves
+      ctx.beginPath();
+      traceArcPts(pG1.x, pG1.y, rHalf, Math.PI, 2 * Math.PI, true);
+      traceArcPts(pR1.x, pR1.y, rHalf, Math.PI, 0, false);
+      ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.62)' : 'rgba(226, 232, 240, 0.58)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      if (sR >= 75) {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 9.5px -apple-system, sans-serif';
+        ctx.fillStyle = colTealTxt;
+        ctx.fillText('C-Match', cx + sR * 0.24, cy - sR * 0.54);
+        ctx.font = '600 8.2px -apple-system, sans-serif';
+        ctx.fillText('HP · Ser C / Sh L', cx + sR * 0.24, cy - sR * 0.54 + 11);
+
+        ctx.font = '700 9.5px -apple-system, sans-serif';
+        ctx.fillStyle = colAmberTxt;
+        ctx.fillText('L-Match', cx - sR * 0.24, cy + sR * 0.54);
+        ctx.font = '600 8.2px -apple-system, sans-serif';
+        ctx.fillText('LP · Ser L / Sh C', cx - sR * 0.24, cy + sR * 0.54 + 11);
+
+        if (sR >= 100) {
+          ctx.font = '600 7.8px ui-monospace, monospace';
+          ctx.fillStyle = colAmberTxt;
+          ctx.fillText('g > 1', pG1.x, pG1.y - 11);
+          ctx.fillStyle = colTealTxt;
+          ctx.fillText('r > 1', pR1.x, pR1.y + 11);
+        }
+      }
+    } else if (zMode === 'both') {
+      // 4-Zone Map: r>1 (upper/lower), g>1 (upper/lower), and outer inductive/capacitive crescents
+      ctx.beginPath();
+      traceArcPts(pR1.x, pR1.y, rHalf, Math.PI, 2 * Math.PI, true);
+      ctx.closePath();
+      ctx.fillStyle = colTealFill;
+      ctx.fill();
+
+      ctx.beginPath();
+      traceArcPts(pR1.x, pR1.y, rHalf, 0, Math.PI, true);
+      ctx.closePath();
+      ctx.fillStyle = colBlueFill;
+      ctx.fill();
+
+      ctx.beginPath();
+      traceArcPts(pG1.x, pG1.y, rHalf, Math.PI, 2 * Math.PI, true);
+      ctx.closePath();
+      ctx.fillStyle = colAmberFill;
+      ctx.fill();
+
+      ctx.beginPath();
+      traceArcPts(pG1.x, pG1.y, rHalf, 0, Math.PI, true);
+      ctx.closePath();
+      ctx.fillStyle = colVioletFill;
+      ctx.fill();
+
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceSafeCircle(pR1.x, pR1.y, rHalf);
+      ctx.strokeStyle = colTealStroke;
+      ctx.stroke();
+      ctx.beginPath();
+      traceSafeCircle(pG1.x, pG1.y, rHalf);
+      ctx.strokeStyle = colAmberStroke;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (sR >= 82) {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '600 8px -apple-system, sans-serif';
+        ctx.fillStyle = colTealTxt;
+        ctx.fillText('r>1, +jX', pR1.x, pR1.y - rHalf * 0.42 - 5);
+        ctx.fillText('Sh C / Ser L', pR1.x, pR1.y - rHalf * 0.42 + 5);
+
+        ctx.fillStyle = colBlueTxt;
+        ctx.fillText('r>1, −jX', pR1.x, pR1.y + rHalf * 0.42 - 5);
+        ctx.fillText('Sh L / Ser C', pR1.x, pR1.y + rHalf * 0.42 + 5);
+
+        ctx.fillStyle = colAmberTxt;
+        ctx.fillText('g>1, +jX', pG1.x, pG1.y - rHalf * 0.42 - 5);
+        ctx.fillText('Ser L / Sh C', pG1.x, pG1.y - rHalf * 0.42 + 5);
+
+        ctx.fillStyle = colVioletTxt;
+        ctx.fillText('g>1, −jX', pG1.x, pG1.y + rHalf * 0.42 - 5);
+        ctx.fillText('Ser C / Sh L', pG1.x, pG1.y + rHalf * 0.42 + 5);
+      }
+    } else {
+      // Classic r = 1 and g = 1 circles
+      ctx.beginPath();
+      traceSafeCircle(pR1.x, pR1.y, rHalf);
+      ctx.fillStyle = colTealFill;
+      ctx.fill();
+      ctx.strokeStyle = colTealStroke;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+
+      ctx.beginPath();
+      traceSafeCircle(pG1.x, pG1.y, rHalf);
+      ctx.fillStyle = colAmberFill;
+      ctx.fill();
+      ctx.strokeStyle = colAmberStroke;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (sR >= 75) {
+        ctx.font = '600 9.5px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = colTealTxt;
+        ctx.fillText('r > 1', pR1.x, pR1.y - 6);
+        ctx.fillText('Shunt 1st', pR1.x, pR1.y + 6);
+        ctx.fillStyle = colAmberTxt;
+        ctx.fillText('g > 1', pG1.x, pG1.y - 6);
+        ctx.fillText('Series 1st', pG1.x, pG1.y + 6);
+        if (sR >= 92) {
+          ctx.font = '600 8px -apple-system, sans-serif';
+          ctx.fillStyle = isLight ? 'rgba(51, 65, 85, 0.72)' : 'rgba(203, 213, 225, 0.76)';
+          ctx.fillText('+jX · C 1st / Both', cx, cy - sR * 0.68);
+          ctx.fillText('−jX · L 1st / Both', cx, cy + sR * 0.68);
+        }
+      }
     }
     ctx.restore();
   }
@@ -700,8 +858,8 @@ export function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'da
           ctx.rect(cx - sR, cy - sR, 2 * sR, sR);
           ctx.clip();
           ctx.beginPath();
-          ctx.arc(cx, cy, sR, 0, Math.PI * 2);
-          ctx.arc(cx, cy + (1 / Q) * sR, rad * sR, 0, Math.PI * 2, true);
+          traceSafeCircle(cx, cy, sR);
+          traceSafeCircle(cx, cy + (1 / Q) * sR, rad * sR, true);
           ctx.fill('evenodd');
           ctx.restore();
           ctx.save();
@@ -709,16 +867,16 @@ export function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'da
           ctx.rect(cx - sR, cy, 2 * sR, sR);
           ctx.clip();
           ctx.beginPath();
-          ctx.arc(cx, cy, sR, 0, Math.PI * 2);
-          ctx.arc(cx, cy - (1 / Q) * sR, rad * sR, 0, Math.PI * 2, true);
+          traceSafeCircle(cx, cy, sR);
+          traceSafeCircle(cx, cy - (1 / Q) * sR, rad * sR, true);
           ctx.fill('evenodd');
           ctx.restore();
         } else {
           ctx.beginPath();
-          ctx.arc(cx, cy - (1 / Q) * sR, rad * sR, 0, Math.PI * 2);
+          traceSafeCircle(cx, cy - (1 / Q) * sR, rad * sR);
           ctx.clip();
           ctx.beginPath();
-          ctx.arc(cx, cy + (1 / Q) * sR, rad * sR, 0, Math.PI * 2);
+          traceSafeCircle(cx, cy + (1 / Q) * sR, rad * sR);
           ctx.clip();
           ctx.fillStyle = fillCol;
           ctx.fillRect(cx - sR, cy - sR, 2 * sR, 2 * sR);
@@ -730,7 +888,7 @@ export function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'da
         ctx.setLineDash([4, 3]);
         for (const s of [1, -1]) {
           ctx.beginPath();
-          ctx.arc(cx, cy - s * (1 / Q) * sR, rad * sR, 0, Math.PI * 2);
+          traceSafeCircle(cx, cy - s * (1 / Q) * sR, rad * sR);
           ctx.stroke();
         }
         ctx.setLineDash([]);
@@ -742,7 +900,7 @@ export function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'da
 
   // Unit Circle Rim + Strictly Equally-Spaced Outer Reflection Angle Ticks
   ctx.beginPath();
-  ctx.arc(cx, cy, sR, 0, Math.PI * 2);
+  traceSafeCircle(cx, cy, sR);
   ctx.strokeStyle = pal.rim;
   ctx.lineWidth = 1.5;
   ctx.stroke();
@@ -758,24 +916,24 @@ export function renderSmithTo(ctx, geom, netA, netB, useZoom = true, theme = 'da
       const cRad = circ.radius * sR;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, baseOuterR, 0, Math.PI * 2);
+      traceSafeCircle(cx, cy, baseOuterR);
       ctx.clip();
       const stabCol = isLight ? '#dc2626' : '#f07178';
       const stabFill = isLight ? 'rgba(220,38,38,0.10)' : 'rgba(240,113,120,0.13)';
       if (circ.unstableInside) {
         ctx.beginPath();
-        ctx.arc(cPt.x, cPt.y, cRad, 0, Math.PI * 2);
+        traceSafeCircle(cPt.x, cPt.y, cRad);
         ctx.fillStyle = stabFill;
         ctx.fill();
       } else {
         ctx.beginPath();
-        ctx.arc(cx, cy, baseOuterR, 0, Math.PI * 2, false);
-        ctx.arc(cPt.x, cPt.y, cRad, 0, Math.PI * 2, true);
+        traceSafeCircle(cx, cy, baseOuterR, false);
+        traceSafeCircle(cPt.x, cPt.y, cRad, true);
         ctx.fillStyle = stabFill;
         ctx.fill('evenodd');
       }
       ctx.beginPath();
-      ctx.arc(cPt.x, cPt.y, cRad, 0, Math.PI * 2);
+      traceSafeCircle(cPt.x, cPt.y, cRad);
       ctx.strokeStyle = stabCol;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 3]);

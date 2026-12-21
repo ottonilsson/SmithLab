@@ -13,7 +13,8 @@ import {
   E_SERIES_NAMES, E_SERIES_VALUES, isESeriesCompType, snapToESeries, stepESeries,
   buildESeriesGrid, findNearestESeriesIdx, fmtESeriesVal,
   fmtEngSI, parseFreqExpr, fmtSignedFreq, fmtSignedNum,
-  evalAttenS2P, evalMutualLS2P
+  evalAttenS2P, evalMutualLS2P,
+  portExtPsToDisplay, portExtDisplayToPs, evalPortExtLossLin, estimateAutoPortExtPs, evalTouchstonePt
 } from '../js/rf-math.js';
 import { parseTouchstone, parseTouchstoneFile, extractTouchstonePortPair, interpTS, buildS2PText, buildS1PText, SAMPLE_S2P, SAMPLE_ANTENNA_S1P } from '../js/touchstone.js';
 import {
@@ -2051,5 +2052,57 @@ assert.equal(state.s11Format, 'ri');
   resetState();
 }
 
-console.log('ALL 45 RF MATH, EXPRESSION, TOLERANCE, TEMPLATES, TOUCHSTONE, KUROKAWA AUDIT, E-SERIES, GENERATOR, SI, TOUCHSTONE/PLOT AUDIT, UX/RF BLOCK & CROSS-PLATFORM TESTS PASSED!');
+// 46. Expanded Port Extension: units (ps / mm / deg), skin-effect loss scaling & Open/Short auto-delay
+{
+  const psOrig = 125;
+  const er = 4.0;
+  const f0 = 2.4e9;
+  const mm = portExtPsToDisplay(psOrig, 'mm', er, f0);
+  const psFromMm = portExtDisplayToPs(mm, 'mm', er, f0);
+  assert.ok(Math.abs(psFromMm - psOrig) < 1e-6, '46 mm/ps roundtrip with ε_eff=4');
+  assert.ok(Math.abs(mm - (125 * 0.299792458) / 2) < 1e-6, '46 physical length value');
+
+  const deg = portExtPsToDisplay(psOrig, 'deg', er, f0);
+  const psFromDeg = portExtDisplayToPs(deg, 'deg', er, f0);
+  assert.ok(Math.abs(psFromDeg - psOrig) < 1e-6, '46 deg/ps roundtrip at 2.4 GHz');
+  assert.ok(Math.abs(deg - 108) < 1e-6, '46 125 ps at 2.4 GHz = 108°');
+
+  // Skin-effect loss scaling: α(f) = L0 * √(f/f0)
+  const kAtF0 = evalPortExtLossLin(1.5, 1e9, 1e9);
+  assert.ok(Math.abs(20 * Math.log10(kAtF0) - 1.5) < 1e-6, '46 loss compensation at f0 equals +1.5 dB');
+  const kAt4F0 = evalPortExtLossLin(1.5, 4e9, 1e9);
+  assert.ok(Math.abs(20 * Math.log10(kAt4F0) - 3.0) < 1e-6, '46 loss compensation at 4*f0 scales by sqrt(4)=2');
+
+  // evalTouchstonePt with delay + loss on synthetic 2-port thru (S21 = 1, S11 = 0.5)
+  const thruTs = {
+    ports: 2,
+    rRef: 50,
+    fMin: 0.5e9,
+    fMax: 4e9,
+    data: [
+      { f: 1e9, s11: { re: 0.5, im: 0 }, s21: { re: 0.5, im: 0 }, s12: { re: 0.5, im: 0 }, s22: { re: 0.5, im: 0 } },
+      { f: 2e9, s11: { re: 0.5, im: 0 }, s21: { re: 0.5, im: 0 }, s12: { re: 0.5, im: 0 }, s22: { re: 0.5, im: 0 } }
+    ]
+  };
+  const cExt = { tsData: thruTs, portExt1Ps: 125, portExt2Ps: 0, portExtLoss1: 1.0, portExtLoss2: 0.5 };
+  const ptOut = evalTouchstonePt(cExt, 1e9, interpTS, 1e9);
+  assert.ok(Math.abs(20 * Math.log10(C.abs(ptOut.s11) / 0.5) - 2.0) < 1e-6, '46 S11 boosted by 2*L1 = +2 dB');
+  assert.ok(Math.abs(20 * Math.log10(C.abs(ptOut.s21) / 0.5) - 1.5) < 1e-6, '46 S21 boosted by L1+L2 = +1.5 dB');
+  assert.ok(Math.abs(20 * Math.log10(C.abs(ptOut.s22) / 0.5) - 1.0) < 1e-6, '46 S22 boosted by 2*L2 = +1.0 dB');
+  const expectedS11Ang = 2 * Math.PI * 1e9 * 2 * 125e-12;
+  assert.ok(Math.abs(Math.atan2(ptOut.s11.im, ptOut.s11.re) - expectedS11Ang) < 1e-6, '46 S11 phase rotated by 2*w*t1');
+
+  // Auto port extension phase-slope estimator on synthetic delayed open (tau = 125 ps)
+  const trueTauPs = 125;
+  const openData = [];
+  for (let i = 0; i <= 20; i++) {
+    const f = 1e9 + i * 250e6;
+    const ph = -2 * Math.PI * f * 2 * trueTauPs * 1e-12;
+    openData.push({ f, s11: { re: Math.cos(ph), im: Math.sin(ph) } });
+  }
+  const est = estimateAutoPortExtPs({ ports: 1, fMin: 1e9, fMax: 6e9, data: openData }, 1);
+  assert.ok(est !== null && Math.abs(est - trueTauPs) < 0.05, `46 auto-delay should recover ${trueTauPs} ps, got ${est}`);
+}
+
+console.log('ALL 46 RF MATH, EXPRESSION, TOLERANCE, TEMPLATES, TOUCHSTONE, KUROKAWA AUDIT, E-SERIES, GENERATOR, SI, TOUCHSTONE/PLOT AUDIT, UX/RF BLOCK, CROSS-PLATFORM & PORT EXT TESTS PASSED!');
 

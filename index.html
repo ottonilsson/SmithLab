@@ -183,6 +183,7 @@
               <button class="slot-cfg-btn" data-open-pane="0" title="Configure Plot 1 (Type, Grid, Parameter, Circuit)"><span id="slot-title-0">Smith Z · S₁₁</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-0" class="mono slot-span"></span>
               <button id="slot-zoom-0" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="0" title="Reset Plot 1 Zoom to 1×">1×</button>
+              <button id="slot-expand-0" type="button" class="slot-expand-btn hidden" data-expand-slot="0" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-0" class="rf-canvas" data-slot="0"></canvas>
             <div id="plot-table-0" class="slot-table-host hidden"></div>
@@ -196,6 +197,7 @@
               <button class="slot-cfg-btn" data-open-pane="1" title="Configure Plot 2"><span id="slot-title-1">Smith Z · S₂₂</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-1" class="mono slot-span"></span>
               <button id="slot-zoom-1" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="1" title="Reset Plot 2 Zoom to 1×">1×</button>
+              <button id="slot-expand-1" type="button" class="slot-expand-btn hidden" data-expand-slot="1" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-1" class="rf-canvas" data-slot="1"></canvas>
             <div id="plot-table-1" class="slot-table-host hidden"></div>
@@ -209,6 +211,7 @@
               <button class="slot-cfg-btn" data-open-pane="2" title="Configure Plot 3"><span id="slot-title-2">|S₁₁| (dB)</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-2" class="mono slot-span"></span>
               <button id="slot-zoom-2" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="2" title="Reset Plot 3 Zoom to 1×">1×</button>
+              <button id="slot-expand-2" type="button" class="slot-expand-btn hidden" data-expand-slot="2" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-2" class="rf-canvas" data-slot="2"></canvas>
             <div id="plot-table-2" class="slot-table-host hidden"></div>
@@ -222,6 +225,7 @@
               <button class="slot-cfg-btn" data-open-pane="3" title="Configure Plot 4"><span id="slot-title-3">|S₂₁| (dB)</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-3" class="mono slot-span"></span>
               <button id="slot-zoom-3" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="3" title="Reset Plot 4 Zoom to 1×">1×</button>
+              <button id="slot-expand-3" type="button" class="slot-expand-btn hidden" data-expand-slot="3" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-3" class="rf-canvas" data-slot="3"></canvas>
             <div id="plot-table-3" class="slot-table-host hidden"></div>
@@ -234,6 +238,7 @@
               <button class="slot-cfg-btn" data-open-pane="4" title="Configure Plot 5"><span id="slot-title-4">Plot 5</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-4" class="mono slot-span"></span>
               <button id="slot-zoom-4" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="4" title="Reset Plot 5 Zoom to 1×">1×</button>
+              <button id="slot-expand-4" type="button" class="slot-expand-btn hidden" data-expand-slot="4" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-4" class="rf-canvas" data-slot="4"></canvas>
             <div id="plot-table-4" class="slot-table-host hidden"></div>
@@ -246,6 +251,7 @@
               <button class="slot-cfg-btn" data-open-pane="5" title="Configure Plot 6"><span id="slot-title-5">Plot 6</span><span class="slot-caret">▾</span></button>
               <span id="slot-span-5" class="mono slot-span"></span>
               <button id="slot-zoom-5" class="slot-zoom-pill mono hidden" data-reset-slot-zoom="5" title="Reset Plot 6 Zoom to 1×">1×</button>
+              <button id="slot-expand-5" type="button" class="slot-expand-btn hidden" data-expand-slot="5" title="Expand plot to fill view" aria-label="Expand plot"></button>
             </div>
             <canvas id="plot-canvas-5" class="rf-canvas" data-slot="5"></canvas>
             <div id="plot-table-5" class="slot-table-host hidden"></div>
@@ -941,12 +947,17 @@
             <div class="target-row">
               <label class="chk-lbl">
                 <input id="chk-target-lzones" type="checkbox" class="chk-teal" />
-                <span>Smith L-Match Zones (r = 1 / g = 1)</span>
+                <span>Smith Match Zones</span>
               </label>
+              <select id="sel-target-lzone-mode" class="rf-select sel-sm" title="Smith matching zone overlay style">
+                <option value="yinyang">Yin-Yang (L / C)</option>
+                <option value="rg">r=1 / g=1</option>
+                <option value="both">4-Zone Map</option>
+              </select>
             </div>
             <div class="regions-box">
               <div class="bands-hdr">
-                <span class="field-lbl">Rect Plot Masks (Shaded Areas)</span>
+                <span class="field-lbl">Plot Masks (Target / Keep-out)</span>
                 <div class="inline-grp" style="gap:4px;">
                   <button id="btn-add-region-target" type="button" class="btn btn-xs">+ Target Area</button>
                   <button id="btn-add-region-forbid" type="button" class="btn btn-xs">+ Forbidden Area</button>

@@ -246,7 +246,7 @@ export function createWorkspaceSnapshot(ws = 'lab') {
     loadS1P: null,
     circuitPorts: { A: defaultCircuitPort(50) },
     portCfg: defaultPortCfg(),
-    targets: { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, regions: [] },
+    targets: { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, lMatchZoneMode: 'yinyang', regions: [] },
     sweepEnabled: isInsp || isGen,
     compareMode: false,
     showBothCompare: true,
@@ -1256,6 +1256,12 @@ export function createComp(type, fixedId = null) {
         flipped: false,
         portExt1Ps: 0,
         portExt2Ps: 0,
+        portExtMode: 'ps',
+        portExtEr: 1,
+        portExtLoss1: 0,
+        portExtLoss2: 0,
+        portExtLinked: false,
+        portExtOpen: false,
         pasteOpen: false
       };
     case 'subgroup':
@@ -1505,6 +1511,13 @@ function normalizeStage(c) {
     if (c.tsData && Array.isArray(c.tsData.data) && c.tsData.data.length) ensureTouchstoneStepMeta(c.tsData);
     c.portExt1Ps = Number.isFinite(Number(c.portExt1Ps)) ? Number(c.portExt1Ps) : 0;
     c.portExt2Ps = Number.isFinite(Number(c.portExt2Ps)) ? Number(c.portExt2Ps) : 0;
+    c.portExtMode = ['ps', 'mm', 'deg'].includes(c.portExtMode) ? c.portExtMode : 'ps';
+    const erN = Number(c.portExtEr);
+    c.portExtEr = (Number.isFinite(erN) && erN > 0) ? Math.max(1, Math.min(100, erN)) : 1;
+    c.portExtLoss1 = Number.isFinite(Number(c.portExtLoss1)) ? Math.max(-40, Math.min(40, Number(c.portExtLoss1))) : 0;
+    c.portExtLoss2 = Number.isFinite(Number(c.portExtLoss2)) ? Math.max(-40, Math.min(40, Number(c.portExtLoss2))) : 0;
+    c.portExtLinked = Boolean(c.portExtLinked);
+    c.portExtOpen = Boolean(c.portExtOpen);
   }
   if (c.tolVal === undefined) c.tolVal = 0;
   if (c.tolMode !== 'abs' && c.tolMode !== 'pct') c.tolMode = 'pct';
@@ -1670,7 +1683,7 @@ function normalizeWorkspace(raw, ws = 'lab') {
   out.loadS1P = actP.loadS1P ? JSON.parse(JSON.stringify(actP.loadS1P)) : null;
 
   if (!out.targets || typeof out.targets !== 'object') {
-    out.targets = { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, regions: [] };
+    out.targets = { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, lMatchZoneMode: 'yinyang', regions: [] };
   } else {
     const rawRegs = Array.isArray(out.targets.regions) ? out.targets.regions : [];
     const cleanRegs = rawRegs.filter(r => r && typeof r === 'object').map((r, i) => ({
@@ -1696,6 +1709,7 @@ function normalizeWorkspace(raw, ws = 'lab') {
       refRe: Number.isFinite(Number(out.targets.refRe)) ? Number(out.targets.refRe) : 50,
       refIm: Number.isFinite(Number(out.targets.refIm)) ? Number(out.targets.refIm) : 0,
       lMatchZones: Boolean(out.targets.lMatchZones),
+      lMatchZoneMode: ['yinyang', 'rg', 'both'].includes(out.targets.lMatchZoneMode) ? out.targets.lMatchZoneMode : 'yinyang',
       regions: cleanRegs
     };
   }
@@ -2618,7 +2632,7 @@ export function resetDataOnly() {
     wsObj.sourceS1P = null;
     wsObj.circuitPorts = { A: defaultCircuitPort(50) };
     wsObj.portCfg = defaultPortCfg();
-    wsObj.targets = { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, regions: [] };
+    wsObj.targets = { matchEnabled: false, matchMode: 'rl', matchVal: 20, qEnabled: false, qVal: 2.0, refEnabled: false, refRe: 50, refIm: 0, lMatchZones: false, lMatchZoneMode: 'yinyang', regions: [] };
     wsObj.compareMode = false;
     wsObj.activeCircuit = 'A';
     wsObj.circuitOrder = ['A'];
